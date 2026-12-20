@@ -149,8 +149,240 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
           },
         },
       },
+      "/api/auth/login": {
+        post: {
+          tags: ["Admin"],
+          summary: "Inicia una sesión administrativa",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["email", "password"],
+                  properties: {
+                    email: { type: "string", format: "email" },
+                    password: { type: "string", maxLength: 256 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": { description: "JWT y vencimiento" },
+            "400": { description: "Solicitud inválida" },
+            "401": { description: "Credenciales inválidas" },
+            "429": { description: "Límite excedido" },
+          },
+        },
+      },
+      "/api/admin/status": {
+        get: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Estado y conteos de pendientes",
+          responses: {
+            "200": { description: "Conteos por estado" },
+            "401": { description: "No autenticado" },
+          },
+        },
+      },
+      "/api/admin/pending": {
+        get: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Lista preguntas pendientes",
+          parameters: [
+            {
+              name: "status",
+              in: "query",
+              schema: {
+                type: "string",
+                enum: ["open", "answered", "dismissed"],
+              },
+            },
+            {
+              name: "limit",
+              in: "query",
+              schema: { type: "integer", minimum: 1, maximum: 100 },
+            },
+          ],
+          responses: {
+            "200": { description: "Pendientes paginadas" },
+            "401": { description: "No autenticado" },
+          },
+        },
+      },
+      "/api/admin/pending/{id}/answer": {
+        post: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Crea una entrada y responde una pendiente",
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: { type: "string" },
+            },
+          ],
+          responses: {
+            "200": { description: "Entrada creada y pendiente resuelta" },
+            "400": { description: "Entrada inválida" },
+            "401": { description: "No autenticado" },
+            "404": { description: "Pendiente no encontrada" },
+          },
+        },
+      },
+      "/api/admin/pending/{id}/dismiss": {
+        post: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Descarta una pendiente",
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: { type: "string" },
+            },
+          ],
+          responses: {
+            "200": { description: "Pendiente descartada" },
+            "401": { description: "No autenticado" },
+            "404": { description: "Pendiente no encontrada" },
+          },
+        },
+      },
+      "/api/admin/entries": {
+        get: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Lista entradas publicadas y borradores",
+          responses: {
+            "200": { description: "Entradas" },
+            "401": { description: "No autenticado" },
+          },
+        },
+        post: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Crea una entrada",
+          responses: {
+            "201": { description: "Entrada creada" },
+            "400": { description: "Entrada inválida" },
+            "401": { description: "No autenticado" },
+          },
+        },
+      },
+      "/api/admin/entries/{id}": {
+        get: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Consulta una entrada",
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: { type: "string" },
+            },
+          ],
+          responses: {
+            "200": { description: "Entrada" },
+            "401": { description: "No autenticado" },
+            "404": { description: "No encontrada" },
+          },
+        },
+        delete: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Borrado lógico de entrada",
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: { type: "string" },
+            },
+          ],
+          responses: {
+            "200": { description: "Eliminada" },
+            "401": { description: "No autenticado" },
+            "404": { description: "No encontrada" },
+          },
+        },
+        put: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Actualiza una entrada y la versión de KB",
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: { type: "string" },
+            },
+          ],
+          responses: {
+            "200": { description: "Actualizada" },
+            "400": { description: "Entrada inválida" },
+            "401": { description: "No autenticado" },
+            "404": { description: "No encontrada" },
+          },
+        },
+      },
+      "/api/admin/profile": {
+        put: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Actualiza el perfil público",
+          responses: {
+            "200": { description: "Perfil actualizado" },
+            "400": { description: "Datos inválidos" },
+            "401": { description: "No autenticado" },
+          },
+        },
+      },
+      "/api/admin/chips": {
+        put: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Reemplaza los chips publicados",
+          responses: {
+            "200": { description: "Chips actualizados" },
+            "400": { description: "Datos inválidos" },
+            "401": { description: "No autenticado" },
+          },
+        },
+      },
+      "/api/admin/metrics": {
+        get: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Métricas de conversaciones y pendientes",
+          responses: {
+            "200": { description: "Métricas" },
+            "401": { description: "No autenticado" },
+          },
+        },
+      },
+      "/api/admin/export": {
+        get: {
+          tags: ["Admin"],
+          security: [{ bearerAuth: [] }],
+          summary: "Exporta el contenido del portafolio",
+          responses: {
+            "200": { description: "Contenido JSON" },
+            "401": { description: "No autenticado" },
+          },
+        },
+      },
     },
     components: {
+      securitySchemes: {
+        bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+      },
       schemas: {
         Language: { type: "string", enum: ["es", "en"] },
         KnowledgeLevel: {

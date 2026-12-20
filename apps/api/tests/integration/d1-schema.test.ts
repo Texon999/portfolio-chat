@@ -2,10 +2,120 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { D1KnowledgeAdapter } from "../../src/adapters/out/d1-knowledge/D1KnowledgeAdapter";
 import { D1UnansweredLogAdapter } from "../../src/adapters/out/d1-unanswered/D1UnansweredLogAdapter";
+import { D1AdminAdapter } from "../../src/adapters/out/admin/D1AdminAdapter";
+import { AllowAllRateLimitAdapter } from "../../src/adapters/out/d1-rate-limit/D1RateLimitAdapter";
+import { NoopUnansweredLogAdapter } from "../../src/adapters/out/d1-unanswered/D1UnansweredLogAdapter";
+import { AnswerQuestionUseCase } from "../../src/application/use-cases/AnswerQuestionUseCase";
 
 const db = (env as typeof env & { DB: D1Database }).DB;
 
 describe("D1 content schema", () => {
+  it("answers a pending question by creating published D1 content and invalidating route cache", async () => {
+    const question = "¿Qué contiene la prueba?";
+    const unansweredUseCase = new AnswerQuestionUseCase({
+      knowledge: new D1KnowledgeAdapter(db),
+      llm: {
+        async answer() {
+          return {
+            intent: "portfolio_question",
+            entryIds: [],
+            confidence: "low",
+            language: "es",
+          };
+        },
+      },
+      rateLimit: new AllowAllRateLimitAdapter(),
+      unansweredLog: new D1UnansweredLogAdapter(db),
+    });
+    expect(
+      (
+        await unansweredUseCase.answerQuestion({
+          message: question,
+          language: "es",
+        })
+      ).status,
+    ).toBe("no_answer");
+    const id = (
+      await db
+        .prepare("SELECT id FROM pending_questions WHERE text_sanitized = ?")
+        .bind(question)
+        .first<{ id: string }>()
+    )?.id;
+    expect(id).toBeTruthy();
+    const before =
+      (
+        await db
+          .prepare("SELECT kb_version FROM meta WHERE id = 1")
+          .first<{ kb_version: number }>()
+      )?.kb_version ?? 0;
+    const entryId = await new D1AdminAdapter(db).answerPending(
+      id!,
+      {
+        es: {
+          question: "¿Qué contiene la prueba?",
+          answer: "Una respuesta que escribí y guardé en D1.",
+        },
+        category: "stack",
+        level: "dominio",
+        tags: ["integración"],
+        aliases: ["flujo admin"],
+        publish: true,
+      },
+      "2026-12-20T00:00:00.000Z",
+    );
+    expect(entryId).toBeTruthy();
+    const pending = await db
+      .prepare(
+        "SELECT status, resolved_entry_id FROM pending_questions WHERE id = ?",
+      )
+      .bind(id)
+      .first<{ status: string; resolved_entry_id: string }>();
+    expect(pending).toMatchObject({
+      status: "answered",
+      resolved_entry_id: entryId,
+    });
+    const stored = await new D1KnowledgeAdapter(db).getEntryById(entryId!);
+    expect(stored?.answer.es).toBe("Una respuesta que escribí y guardé en D1.");
+    const useCase = new AnswerQuestionUseCase({
+      knowledge: new D1KnowledgeAdapter(db),
+      llm: {
+        async answer() {
+          return {
+            intent: "portfolio_question",
+            entryIds: [entryId!],
+            confidence: "high",
+            language: "es",
+          };
+        },
+      },
+      rateLimit: new AllowAllRateLimitAdapter(),
+      unansweredLog: new NoopUnansweredLogAdapter(),
+    });
+    const chatResponse = await useCase.answerQuestion({
+      message: question,
+      language: "es",
+    });
+    expect(chatResponse.answer).toBe(
+      "Una respuesta que escribí y guardé en D1.",
+    );
+    expect(chatResponse.usedEntryIds).toEqual([entryId]);
+    const after =
+      (
+        await db
+          .prepare("SELECT kb_version FROM meta WHERE id = 1")
+          .first<{ kb_version: number }>()
+      )?.kb_version ?? 0;
+    expect(after).toBe(before + 1);
+    await db
+      .prepare("DELETE FROM pending_questions WHERE id = ?")
+      .bind(id)
+      .run();
+    await db.prepare("DELETE FROM entries WHERE id = ?").bind(entryId).run();
+    await db
+      .prepare("UPDATE meta SET kb_version = ? WHERE id = 1")
+      .bind(before)
+      .run();
+  });
   it("creates the versioned content, queue, cache and telemetry tables", async () => {
     const result = await db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
