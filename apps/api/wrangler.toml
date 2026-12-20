@@ -1,0 +1,15 @@
+name = "portfolio-chat-api"
+main = "src/main.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+RATE_LIMIT_PER_MINUTE = "20"
+GLOBAL_DAILY_LIMIT = "250"
+ALLOWED_ORIGIN = "http://localhost:5173"
+# Define GEMINI_MODEL en wrangler secret o [vars] tras confirmarlo en Google AI Studio
+
+# Fase 2: descomentar tras crear la base D1 con `wrangler d1 create portfolio-chat-db`
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "portfolio-chat-db"
+# database_id = ""
