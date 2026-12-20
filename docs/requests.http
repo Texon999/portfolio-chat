@@ -1,0 +1,98 @@
+@api = http://localhost:8787
+@language = es
+@requestId = 10000000-0000-4000-8000-000000000001
+@token = replace-with-admin-jwt
+
+### Health and readiness
+GET {{api}}/api/health
+GET {{api}}/api/ready
+GET {{api}}/api/profile
+GET {{api}}/api/chips
+GET {{api}}/openapi.json
+GET {{api}}/docs
+
+### Direct chip response
+POST {{api}}/api/chat/chip
+Content-Type: application/json
+
+{"entryId":"stack-backend","language":"es"}
+
+### Free-text question
+POST {{api}}/api/chat
+Content-Type: application/json
+
+{"message":"¿Qué stack backend manejas?","language":"es"}
+
+### Optional Turnstile header
+POST {{api}}/api/chat
+Content-Type: application/json
+X-Turnstile-Token: replace-with-single-use-token
+
+{"message":"¿Qué buenas prácticas aplicas?","language":"es"}
+
+### Feedback
+POST {{api}}/api/chat/feedback
+Content-Type: application/json
+
+{"requestId":"{{requestId}}","helpful":true,"comment":"La respuesta fue clara."}
+
+### Admin login. Provide credentials only in a local environment.
+POST {{api}}/api/auth/login
+Content-Type: application/json
+
+{"email":"{{adminEmail}}","password":"{{adminPassword}}"}
+
+### Admin endpoints
+GET {{api}}/api/admin/status
+Authorization: Bearer {{token}}
+
+GET {{api}}/api/admin/pending?status=open&limit=50
+Authorization: Bearer {{token}}
+
+POST {{api}}/api/admin/pending/{{pendingId}}/answer
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"es":{"question":"Pregunta revisada","answer":"Texto escrito por el dueño."},"category":"stack","level":"dominio","tags":[],"aliases":[],"publish":false}
+
+POST {{api}}/api/admin/pending/{{pendingId}}/dismiss
+Authorization: Bearer {{token}}
+
+GET {{api}}/api/admin/entries
+Authorization: Bearer {{token}}
+
+POST {{api}}/api/admin/entries
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"es":{"question":"Pregunta revisada","answer":"Texto escrito por el dueño."},"category":"stack","level":"dominio","tags":[],"aliases":[],"publish":false}
+
+GET {{api}}/api/admin/entries/{{entryId}}
+Authorization: Bearer {{token}}
+
+PUT {{api}}/api/admin/entries/{{entryId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"es":{"question":"Pregunta revisada","answer":"Texto escrito por el dueño."},"category":"stack","level":"dominio","tags":[],"aliases":[],"publish":false}
+
+DELETE {{api}}/api/admin/entries/{{entryId}}
+Authorization: Bearer {{token}}
+
+PUT {{api}}/api/admin/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"fullName":"","role":"","location":"","workMode":"","availability":{"labelEs":"","labelEn":"","validUntil":"2027-01-29","fallbackEs":"","fallbackEn":""},"links":{"github":"","linkedin":"","cv":"","repository":""}}
+
+PUT {{api}}/api/admin/chips
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"chips":[{"entryId":"stack-backend","label":{"es":"Stack backend","en":"Backend stack"}}]}
+
+GET {{api}}/api/admin/metrics
+Authorization: Bearer {{token}}
+
+GET {{api}}/api/admin/export
+Authorization: Bearer {{token}}

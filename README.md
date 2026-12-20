@@ -62,6 +62,10 @@ Para una base remota, añade `--remote` y `--database <nombre>`. El import deja 
 
 La especificación actual se sirve en `GET /openapi.json` y la documentación interactiva en `GET /docs`. Rutas públicas implementadas: `GET /api/health`, `GET /api/profile`, `GET /api/chips`, `POST /api/chat/chip` y `POST /api/chat`.
 
+## Despliegue
+
+CD publica staging en cada push a `main` y producción en tags `v*.*.*`, siempre después de que CI termine correctamente. La configuración de entornos, recursos de Cloudflare, secretos y rulesets está en [docs/REPO_SETTINGS.md](docs/REPO_SETTINGS.md).
+
 ## Secretos y contribuciones
 
 No guardes API keys, contraseñas, tokens o valores de producción en commits. `.dev.vars` y archivos `.env` están ignorados por Git. Si alguna credencial se filtra, revócala en su proveedor y reemplázala.

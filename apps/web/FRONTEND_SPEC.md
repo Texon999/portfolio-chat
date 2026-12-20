@@ -1,6 +1,6 @@
 # FRONTEND_SPEC.md — Fuente de la verdad del frontend
 
-Este documento define **cómo debe construirse y comportarse `apps/web`** para que cualquier cambio manual o de un agente mantenga consistencia con el backend (`docs/openapi.yaml`) y una experiencia rápida para reclutadores.
+Este documento define **cómo debe construirse y comportarse `apps/web`** para que cualquier cambio manual o de un agente mantenga consistencia con el backend (`docs/openapi.json`) y una experiencia rápida para reclutadores.
 
 ## 1. Jerarquía visual (un reclutador dedica < 1 min)
 
@@ -18,7 +18,7 @@ Este documento define **cómo debe construirse y comportarse `apps/web`** para q
      - `answered`: _"Verificado en base"_ + chips discretos de fuentes (`sources[].id`, `level`, `referenceUrl`)
      - `degraded`: _"Modo respaldo"_ (mostrar `note` si existe)
      - `expired`: _"Dato por actualizar"_ (sugerir LinkedIn)
-     - `undocumented`: _"Aún no documentado"_
+     - `no_answer`: _"Aún no documentado"_
      - `filtered`: sin badge de error alarmante; tono neutro y cortés
    - **Caja de texto + botón enviar:**
      - `maxLength={500}` (igual que `ChatRequestSchema`).
