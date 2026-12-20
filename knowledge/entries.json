@@ -1,0 +1,88 @@
+[
+  {
+    "id": "disponibilidad-etapa-practica",
+    "category": "disponibilidad",
+    "tags": ["disponibilidad", "practica", "inicio", "fecha", "contratacion"],
+    "aliases": [
+      "cuando puedes empezar",
+      "cuando inicias",
+      "etapa practica",
+      "practicas",
+      "available",
+      "start date"
+    ],
+    "level": "dominio",
+    "updatedAt": "2026-12-18",
+    "validUntil": "2027-01-29",
+    "question": {
+      "es": "¿Cuándo estás disponible para iniciar?",
+      "en": "When are you available to start?"
+    },
+    "answer": {
+      "es": "Mi fecha prevista de inicio de etapa práctica es el 29 de enero de 2027. Completa aquí tu modalidad (remoto, híbrido o presencial) y ciudad antes de publicar.",
+      "en": "My expected internship start date is January 29, 2027."
+    }
+  },
+  {
+    "id": "stack-backend",
+    "category": "stack",
+    "tags": [
+      "backend",
+      "api",
+      "node",
+      "java",
+      "express",
+      "fastify",
+      "spring",
+      "rest"
+    ],
+    "aliases": [
+      "que backend manejas",
+      "servidor",
+      "rest api",
+      "frameworks backend",
+      "spring boot"
+    ],
+    "level": "dominio",
+    "updatedAt": "2026-12-18",
+    "question": {
+      "es": "¿Con qué tecnologías trabajas en el backend?",
+      "en": "What backend technologies do you work with?"
+    },
+    "answer": {
+      "es": "Trabajo con Express, Fastify y Spring Boot. Añade aquí qué APIs reales has construido con cada framework y enlaza tus repositorios públicos para que puedan verificarse.",
+      "en": ""
+    }
+  },
+  {
+    "id": "buenas-practicas-arquitectura",
+    "category": "buenas_practicas",
+    "tags": [
+      "arquitectura",
+      "hexagonal",
+      "clean code",
+      "solid",
+      "ci",
+      "testing",
+      "swagger",
+      "openapi"
+    ],
+    "aliases": [
+      "clean architecture",
+      "buenas practicas",
+      "como organizas un proyecto",
+      "calidad de codigo",
+      "best practices"
+    ],
+    "level": "aprendiendo",
+    "updatedAt": "2026-12-18",
+    "question": {
+      "es": "¿Cómo aplicas buenas prácticas en un proyecto?",
+      "en": "How do you apply best practices in a project?"
+    },
+    "answer": {
+      "es": "En este mismo proyecto separo dominio, aplicación y adaptadores (arquitectura hexagonal), contrato la API con OpenAPI 3.1 y Swagger UI, valido entradas y salidas con Zod, pruebo el flujo completo con Vitest y verifico las fronteras de importación en CI con dependency-cruiser.",
+      "en": ""
+    }
+  }
+]

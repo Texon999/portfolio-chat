@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import chipsRaw from "../../../../knowledge/chips.json";
+import entriesRaw from "../../../../knowledge/entries.json";
+import profileRaw from "../../../../knowledge/profile.json";
+import unworkedTopicsRaw from "../../../../knowledge/unworked-topics.json";
+import { createHttpApp } from "../../src/adapters/in/http/routes";
+import { ChatResponseSchema } from "../../src/adapters/in/http/schemas";
+import { AllowAllRateLimitAdapter } from "../../src/adapters/out/d1-rate-limit/D1RateLimitAdapter";
+import { NoopUnansweredLogAdapter } from "../../src/adapters/out/d1-unanswered/D1UnansweredLogAdapter";
+import { JsonKnowledgeAdapter } from "../../src/adapters/out/json-knowledge/JsonKnowledgeAdapter";
+import { AnswerQuestionUseCase } from "../../src/application/use-cases/AnswerQuestionUseCase";
+
+function buildTestApp() {
+  const knowledge = new JsonKnowledgeAdapter({
+    profile: profileRaw,
+    entries: entriesRaw,
+    chips: chipsRaw,
+    unworkedTopics: unworkedTopicsRaw,
+  });
+
+  const useCase = new AnswerQuestionUseCase({
+    knowledge,
+    llm: {
+      async answer() {
+        return {
+          answerable: true,
+          answer: "Trabajo con Express, Fastify y Spring Boot.",
+          usedEntryIds: ["stack-backend"],
+        };
+      },
+    },
+    rateLimit: new AllowAllRateLimitAdapter(),
+    unansweredLog: new NoopUnansweredLogAdapter(),
+    clock: () => new Date("2026-12-18T12:00:00Z"),
+  });
+
+  return createHttpApp({ useCase, allowedOrigin: "http://localhost:5173" });
+}
+
+describe("HTTP API + OpenAPI/Swagger", () => {
+  const app = buildTestApp();
+
+  it("expone /api/health, /api/profile y /api/chips", async () => {
+    expect((await app.request("/api/health")).status).toBe(200);
+    expect((await app.request("/api/profile")).status).toBe(200);
+    const chipsRes = await app.request("/api/chips");
+    expect(chipsRes.status).toBe(200);
+    const chipsJson = (await chipsRes.json()) as { chips: unknown[] };
+    expect(chipsJson.chips.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("expone /openapi.json documentando los endpoints clave y /docs con Swagger UI", async () => {
+    const specRes = await app.request("/openapi.json");
+    expect(specRes.status).toBe(200);
+    const spec = (await specRes.json()) as {
+      openapi: string;
+      paths: Record<string, unknown>;
+      components: { schemas: Record<string, unknown> };
+    };
+    expect(spec.openapi).toBe("3.1.0");
+    expect(Object.keys(spec.paths)).toEqual(
+      expect.arrayContaining([
+        "/api/health",
+        "/api/profile",
+        "/api/chips",
+        "/api/chat/chip",
+        "/api/chat",
+      ]),
+    );
+
+    expect(Object.keys(spec.components.schemas)).toEqual(
+      expect.arrayContaining([
+        "ChatRequest",
+        "ChatResponse",
+        "ChipRequest",
+        "ProfileResponse",
+        "ChipsResponse",
+      ]),
+    );
+
+    const docsRes = await app.request("/docs");
+    expect(docsRes.status).toBe(200);
+    expect(await docsRes.text()).toContain("SwaggerUIBundle");
+  });
+
+  it("responde 400 cuando el body es inválido y 404 para chip inexistente", async () => {
+    const badChat = await app.request("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "" }),
+    });
+    expect(badChat.status).toBe(400);
+
+    const missingChip = await app.request("/api/chat/chip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entryId: "no-existe" }),
+    });
+    expect(missingChip.status).toBe(404);
+  });
+
+  it("responde 200 y cumple ChatResponseSchema en POST /api/chat y /api/chat/chip", async () => {
+    const chipRes = await app.request("/api/chat/chip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entryId: "stack-backend", language: "es" }),
+    });
+    expect(chipRes.status).toBe(200);
+    expect(ChatResponseSchema.parse(await chipRes.json()).usedLlm).toBe(false);
+
+    const chatRes = await app.request("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "¿Qué stack backend usas?" }),
+    });
+    expect(chatRes.status).toBe(200);
+    expect(ChatResponseSchema.parse(await chatRes.json()).status).toBe(
+      "answered",
+    );
+  });
+});

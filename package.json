@@ -1,0 +1,25 @@
+{
+  "name": "portfolio-chat",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspace @portfolio-chat/api",
+    "build": "npm run build --workspace @portfolio-chat/web",
+    "check:boundaries": "npm run check:boundaries --workspace @portfolio-chat/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "type": "module"
+}

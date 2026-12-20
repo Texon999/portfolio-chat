@@ -1,0 +1,20 @@
+{
+  "fullName": "",
+  "role": "Desarrollador Full Stack",
+  "location": "",
+  "workMode": "",
+  "availability": {
+    "labelEs": "Disponible para etapa práctica desde el 29 de enero de 2027",
+    "labelEn": "Available for internship starting January 29, 2027",
+    "validUntil": "2027-01-29",
+    "fallbackEs": "Consulta mi LinkedIn o escríbeme para confirmar mi disponibilidad actualizada.",
+    "fallbackEn": "Check my LinkedIn or message me to confirm my current availability."
+  },
+  "links": {
+    "github": "",
+    "linkedin": "",
+    "cv": "",
+    "repository": ""
+  },
+  "updatedAt": "2026-12-18"
+}
