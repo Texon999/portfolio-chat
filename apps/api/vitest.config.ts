@@ -19,5 +19,12 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     setupFiles: ["./tests/setup-d1.ts"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "lcov"],
+      include: ["src/**/*.ts"],
+      exclude: ["src/main.ts"],
+      thresholds: { statements: 60, branches: 45, functions: 60, lines: 60 },
+    },
   },
 });

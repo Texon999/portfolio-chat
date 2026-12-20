@@ -5,23 +5,27 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "deploy:dry-run": "wrangler deploy --dry-run",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "test:watch": "vitest",
     "check:boundaries": "depcruise --config ../../.dependency-cruiser.cjs \"src/**/*.ts\"",
     "db:migrate:local": "wrangler d1 migrations apply portfolio-chat-db --local --config wrangler.toml --force",
     "kb:import": "tsx scripts/kb.ts import",
     "kb:export": "tsx scripts/kb.ts export",
-    "admin:hash-password": "tsx scripts/admin-hash-password.ts"
+    "admin:hash-password": "tsx scripts/admin-hash-password.ts",
+    "eval": "tsx scripts/eval-routing.ts",
+    "openapi:export": "tsx scripts/export-openapi.ts"
   },
   "dependencies": {
     "hono": "^4.6.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.0",
     "@cloudflare/workers-types": "^5.20261217.1",
     "@swc/core": "^1.16.31",
+    "@vitest/coverage-v8": "^4.1.12",
     "dependency-cruiser": "^16.10.2",
     "tsx": "^4.23.16",
     "typescript": "^5.7.2",
