@@ -82,6 +82,16 @@ jobs:
       - run: npm run build
         env:
           VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+      - name: Configure D1 database ID
+        env:
+          D1_DATABASE_ID: ${{ vars.STAGING_D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$D1_DATABASE_ID" ]; then
+            echo "STAGING_D1_DATABASE_ID is not configured" >&2
+            exit 1
+          fi
+          sed -i "s/00000000-0000-0000-0000-000000000001/${D1_DATABASE_ID}/" apps/api/wrangler.toml
       - name: Apply D1 migrations
         run: npx wrangler d1 migrations apply portfolio-chat-db-staging --remote --env staging --config apps/api/wrangler.toml
         env:
@@ -125,6 +135,16 @@ jobs:
       - run: npm run build
         env:
           VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+      - name: Configure D1 database ID
+        env:
+          D1_DATABASE_ID: ${{ vars.PRODUCTION_D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$D1_DATABASE_ID" ]; then
+            echo "PRODUCTION_D1_DATABASE_ID is not configured" >&2
+            exit 1
+          fi
+          sed -i "s/00000000-0000-0000-0000-000000000002/${D1_DATABASE_ID}/" apps/api/wrangler.toml
       - name: Apply D1 migrations
         run: npx wrangler d1 migrations apply portfolio-chat-db --remote --env production --config apps/api/wrangler.toml
         env:
