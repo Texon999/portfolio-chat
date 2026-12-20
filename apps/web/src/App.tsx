@@ -15,8 +15,10 @@ export function App() {
     messages,
     isSending,
     error,
+    cooldownSeconds,
     askChip,
     sendMessage,
+    sendFeedback,
   } = usePortfolioChat("es");
 
   return (
@@ -40,7 +42,9 @@ export function App() {
           language={language}
           isSending={isSending}
           error={error}
+          cooldownSeconds={cooldownSeconds}
           onSend={sendMessage}
+          onFeedback={sendFeedback}
         />
       </main>
 

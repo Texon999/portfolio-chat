@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { chatApi } from "../services/chatApi";
+import { ApiError, chatApi } from "../services/chatApi";
 import type {
   ChatMessage,
   Language,
@@ -14,6 +14,34 @@ export function usePortfolioChat(initialLanguage: Language = "es") {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setTimeout(
+      () => setCooldownSeconds((seconds) => Math.max(0, seconds - 1)),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [cooldownSeconds]);
+
+  function reportError(cause: unknown) {
+    if (cause instanceof ApiError && cause.status === 429) {
+      const seconds = Math.max(1, cause.retryAfterSeconds ?? 60);
+      setCooldownSeconds(seconds);
+      setError(
+        language === "en"
+          ? `Please wait ${seconds}s before sending another question.`
+          : `Espera ${seconds}s antes de enviar otra pregunta.`,
+      );
+      return;
+    }
+    setError(
+      language === "en"
+        ? "Connection error. Please try again."
+        : "Error de conexión. Intenta de nuevo.",
+    );
+  }
 
   useEffect(() => {
     let active = true;
@@ -53,14 +81,12 @@ export function usePortfolioChat(initialLanguage: Language = "es") {
           status: response.status,
           sources: response.sources,
           note: response.note,
+          requestId: response.requestId,
+          lowConfidence: response.lowConfidence,
         },
       ]);
-    } catch {
-      setError(
-        language === "en"
-          ? "Could not load this answer right now. Please try again."
-          : "No se pudo consultar esta respuesta en este momento. Intenta de nuevo.",
-      );
+    } catch (cause) {
+      reportError(cause);
     } finally {
       setIsSending(false);
     }
@@ -68,7 +94,7 @@ export function usePortfolioChat(initialLanguage: Language = "es") {
 
   async function sendMessage(rawText: string) {
     const message = rawText.trim();
-    if (!message || isSending) return;
+    if (!message || isSending || cooldownSeconds > 0) return;
     setError(null);
     setIsSending(true);
 
@@ -88,16 +114,26 @@ export function usePortfolioChat(initialLanguage: Language = "es") {
           status: response.status,
           sources: response.sources,
           note: response.note,
+          requestId: response.requestId,
+          lowConfidence: response.lowConfidence,
         },
       ]);
+    } catch (cause) {
+      reportError(cause);
+    } finally {
+      setIsSending(false);
+    }
+  }
+
+  async function sendFeedback(requestId: string, helpful: boolean) {
+    try {
+      await chatApi.sendFeedback(requestId, helpful);
     } catch {
       setError(
         language === "en"
-          ? "Connection error. You can try again or use the suggested chips."
-          : "Error de conexión. Puedes reintentar o usar los chips sugeridos.",
+          ? "Feedback could not be saved."
+          : "No se pudo guardar el feedback.",
       );
-    } finally {
-      setIsSending(false);
     }
   }
 
@@ -109,7 +145,9 @@ export function usePortfolioChat(initialLanguage: Language = "es") {
     messages,
     isSending,
     error,
+    cooldownSeconds,
     askChip,
     sendMessage,
+    sendFeedback,
   };
 }
