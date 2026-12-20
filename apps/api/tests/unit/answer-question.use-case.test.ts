@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import chipsRaw from "../../../../knowledge/chips.json";
-import entriesRaw from "../../../../knowledge/entries.json";
-import profileRaw from "../../../../knowledge/profile.json";
-import unworkedTopicsRaw from "../../../../knowledge/unworked-topics.json";
+import devBundle from "../../seeds/development/knowledge.json";
 import { JsonKnowledgeAdapter } from "../../src/adapters/out/json-knowledge/JsonKnowledgeAdapter";
 import type { LlmPort } from "../../src/application/ports/LlmPort";
 import type { RateLimitPort } from "../../src/application/ports/RateLimitPort";
@@ -22,10 +19,10 @@ function makeFixture(options?: {
   let llmCalls = 0;
   const logged: UnansweredLogRecord[] = [];
   const knowledge = new JsonKnowledgeAdapter({
-    profile: profileRaw,
-    entries: entriesRaw,
-    chips: chipsRaw,
-    unworkedTopics: unworkedTopicsRaw,
+    profile: devBundle.profile,
+    entries: devBundle.entries,
+    chips: devBundle.chips,
+    unworkedTopics: devBundle.unworkedTopics,
   });
 
   const llm: LlmPort = {
@@ -66,9 +63,9 @@ function makeFixture(options?: {
 }
 
 describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
-  it("responde un chip directo sin invocar al LLM", () => {
+  it("responde un chip directo sin invocar al LLM", async () => {
     const { useCase, getLlmCalls } = makeFixture();
-    const res = useCase.answerByChip("stack-backend", "es");
+    const res = await useCase.answerByChip("stack-backend", "es");
 
     expect(res?.status).toBe("chip_direct");
     expect(res?.usedLlm).toBe(false);
@@ -76,18 +73,19 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
     expect(getLlmCalls()).toBe(0);
   });
 
-  it("marca disponibilidad vencida después del 2027-01-29 en chip y perfil", () => {
+  it("marca disponibilidad vencida después del 2027-01-29 en chip y perfil", async () => {
     const { useCase } = makeFixture({ nowIso: "2027-02-01T10:00:00Z" });
 
-    expect(useCase.getProfile().availability.expired).toBe(true);
+    expect((await useCase.getProfile()).availability.expired).toBe(true);
     expect(
-      useCase.answerByChip("disponibilidad-etapa-practica", "es")?.status,
+      (await useCase.answerByChip("disponibilidad-etapa-practica", "es"))
+        ?.status,
     ).toBe("expired");
   });
 
-  it("muestra nota breve cuando falta traducción al inglés en un chip", () => {
+  it("muestra nota breve cuando falta traducción al inglés en un chip", async () => {
     const { useCase } = makeFixture();
-    const res = useCase.answerByChip("stack-backend", "en");
+    const res = await useCase.answerByChip("stack-backend", "en");
 
     expect(res?.status).toBe("chip_direct");
     expect(res?.note).toContain("Spanish");

@@ -1,0 +1,198 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { D1KnowledgeAdapter } from "../../src/adapters/out/d1-knowledge/D1KnowledgeAdapter";
+import { D1UnansweredLogAdapter } from "../../src/adapters/out/d1-unanswered/D1UnansweredLogAdapter";
+
+const db = (env as typeof env & { DB: D1Database }).DB;
+
+describe("D1 content schema", () => {
+  it("creates the versioned content, queue, cache and telemetry tables", async () => {
+    const result = await db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all<{ name: string }>();
+    const tables = new Set(result.results.map((row) => row.name));
+
+    for (const name of [
+      "entries",
+      "entry_i18n",
+      "entry_aliases",
+      "entry_tags",
+      "profile",
+      "chips",
+      "pending_questions",
+      "unworked_topics",
+      "route_cache",
+      "rate_limit_buckets",
+      "chat_events",
+      "feedback",
+      "admin_audit",
+      "meta",
+    ]) {
+      expect(tables.has(name), `${name} exists`).toBe(true);
+    }
+
+    const meta = await db
+      .prepare("SELECT kb_version FROM meta WHERE id = 1")
+      .first<{ kb_version: number }>();
+    expect(meta?.kb_version).toBe(1);
+  });
+
+  it("enforces language, state, uniqueness and foreign key constraints", async () => {
+    await expect(
+      db
+        .prepare(
+          "INSERT INTO entries (id, category, level, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(
+          "known-entry",
+          "stack",
+          "dominio",
+          "published",
+          "2026-12-20",
+          "2026-12-20",
+        )
+        .run(),
+    ).resolves.toMatchObject({ success: true });
+    await db
+      .prepare(
+        "INSERT INTO entry_i18n (entry_id, lang, question, answer) VALUES (?, 'es', ?, ?)",
+      )
+      .bind("known-entry", "¿Qué es?", "Es una entrada de prueba.")
+      .run();
+
+    await expect(
+      db
+        .prepare(
+          "INSERT INTO entry_i18n (entry_id, lang, question, answer) VALUES (?, ?, ?, ?)",
+        )
+        .bind("missing-entry", "es", "pregunta", "respuesta")
+        .run(),
+    ).rejects.toThrow();
+
+    await expect(
+      db
+        .prepare(
+          "INSERT INTO pending_questions (id, text_sanitized, text_hash, language, reason, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(
+          "p1",
+          "pregunta",
+          "hash",
+          "fr",
+          "no_match",
+          "2026-12-20",
+          "2026-12-20",
+        )
+        .run(),
+    ).rejects.toThrow();
+  });
+
+  it("reads only published entries and maps translations, chips and profile", async () => {
+    await db
+      .prepare(
+        "INSERT INTO entries (id, category, level, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?)",
+      )
+      .bind(
+        "published-entry",
+        "stack",
+        "dominio",
+        "published",
+        "2026-12-20",
+        "2026-12-20",
+        "draft-entry",
+        "stack",
+        "aprendiendo",
+        "draft",
+        "2026-12-20",
+        "2026-12-20",
+      )
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO entry_i18n (entry_id, lang, question, answer) VALUES (?, 'es', ?, ?), (?, 'en', ?, ?)",
+      )
+      .bind(
+        "published-entry",
+        "¿Qué stack?",
+        "Uso TypeScript.",
+        "published-entry",
+        "Which stack?",
+        "I use TypeScript.",
+      )
+      .run();
+    await db
+      .prepare("INSERT INTO entry_tags (entry_id, tag) VALUES (?, ?)")
+      .bind("published-entry", "typescript")
+      .run();
+    await db
+      .prepare("INSERT INTO entry_aliases (entry_id, alias) VALUES (?, ?)")
+      .bind("published-entry", "stack typescript")
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO chips (entry_id, position, label_es, label_en) VALUES (?, ?, ?, ?)",
+      )
+      .bind("published-entry", 0, "Stack", "Stack")
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO profile (id, full_name, role, location, work_mode, availability_label_es, availability_label_en, availability_valid_until, availability_fallback_es, availability_fallback_en, updated_at) VALUES (1, 'Test', 'Developer', '', '', 'Disponible', 'Available', '2027-01-01', 'Consulta', 'Ask', '2026-12-20')",
+      )
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO unworked_topics (topic, updated_at) VALUES ('graph databases', '2026-12-20')",
+      )
+      .run();
+
+    const adapter = new D1KnowledgeAdapter(db);
+    const entries = await adapter.getAllEntries();
+    expect(entries.map((entry) => entry.id)).toEqual([
+      "known-entry",
+      "published-entry",
+    ]);
+    expect(
+      entries.find((entry) => entry.id === "published-entry"),
+    ).toMatchObject({
+      id: "published-entry",
+      question: { es: "¿Qué stack?", en: "Which stack?" },
+      answer: { es: "Uso TypeScript.", en: "I use TypeScript." },
+      tags: ["typescript"],
+      aliases: ["stack typescript"],
+    });
+    expect(await adapter.getEntryById("draft-entry")).toBeNull();
+    expect(await adapter.getChips()).toEqual([
+      { entryId: "published-entry", label: { es: "Stack", en: "Stack" } },
+    ]);
+    expect((await adapter.getProfile()).availability.validUntil).toBe(
+      "2027-01-01",
+    );
+    expect((await adapter.getUnworkedTopics()).topics).toEqual([
+      "graph databases",
+    ]);
+  });
+
+  it("deduplicates pending questions by normalized SHA-256 hash", async () => {
+    const adapter = new D1UnansweredLogAdapter(db);
+    const base = {
+      sanitizedQuestion: "¿Qué es una API?",
+      language: "es" as const,
+      reason: "llm_unanswerable" as const,
+      createdAt: "2026-12-20T10:00:00.000Z",
+    };
+    await adapter.record(base);
+    await adapter.record({
+      ...base,
+      sanitizedQuestion: " ¿QUÉ ES UNA API? ",
+      createdAt: "2026-12-20T10:01:00.000Z",
+    });
+
+    const pending = await db
+      .prepare("SELECT occurrences, last_seen FROM pending_questions")
+      .first<{ occurrences: number; last_seen: string }>();
+    expect(pending).toEqual({
+      occurrences: 2,
+      last_seen: "2026-12-20T10:01:00.000Z",
+    });
+  });
+});

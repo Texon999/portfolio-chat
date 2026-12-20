@@ -38,9 +38,13 @@ export function createHttpApp(options: HttpAppOptions): Hono {
     }),
   );
 
-  app.get("/api/profile", (c) => c.json(options.useCase.getProfile()));
+  app.get("/api/profile", async (c) =>
+    c.json(await options.useCase.getProfile()),
+  );
 
-  app.get("/api/chips", (c) => c.json({ chips: options.useCase.getChips() }));
+  app.get("/api/chips", async (c) =>
+    c.json({ chips: await options.useCase.getChips() }),
+  );
 
   app.post("/api/chat/chip", async (c) => {
     const body = await c.req.json().catch(() => null);
@@ -58,7 +62,7 @@ export function createHttpApp(options: HttpAppOptions): Hono {
       );
     }
 
-    const response = options.useCase.answerByChip(
+    const response = await options.useCase.answerByChip(
       parsed.data.entryId,
       parsed.data.language,
     );

@@ -1,22 +1,19 @@
 import { describe, expect, it } from "vitest";
-import chipsRaw from "../../../../knowledge/chips.json";
-import entriesRaw from "../../../../knowledge/entries.json";
-import profileRaw from "../../../../knowledge/profile.json";
-import unworkedTopicsRaw from "../../../../knowledge/unworked-topics.json";
+import devBundle from "../../seeds/development/knowledge.json";
 import { JsonKnowledgeAdapter } from "../../src/adapters/out/json-knowledge/JsonKnowledgeAdapter";
 
 describe("knowledge/ integridad de la fuente de la verdad", () => {
-  it("valida profile, entries, chips y unworked-topics con Zod y cruza entryIds", () => {
+  it("valida profile, entries, chips y unworked-topics con Zod y cruza entryIds", async () => {
     const adapter = new JsonKnowledgeAdapter({
-      profile: profileRaw,
-      entries: entriesRaw,
-      chips: chipsRaw,
-      unworkedTopics: unworkedTopicsRaw,
+      profile: devBundle.profile,
+      entries: devBundle.entries,
+      chips: devBundle.chips,
+      unworkedTopics: devBundle.unworkedTopics,
     });
 
-    expect(adapter.getAllEntries().length).toBeGreaterThanOrEqual(3);
-    for (const chip of adapter.getChips()) {
-      expect(adapter.getEntryById(chip.entryId)).not.toBeNull();
+    expect((await adapter.getAllEntries()).length).toBeGreaterThanOrEqual(3);
+    for (const chip of await adapter.getChips()) {
+      expect(await adapter.getEntryById(chip.entryId)).not.toBeNull();
     }
   });
 });

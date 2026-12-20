@@ -21,6 +21,7 @@ export const KnowledgeEntrySchema = z.object({
     "formacion",
     "proceso",
   ]),
+  status: z.enum(["draft", "published"]).optional(),
   tags: z.array(z.string().trim().min(1)).min(1),
   aliases: z.array(z.string().trim().min(1)),
   level: z.enum(["dominio", "aprendiendo", "no_lo_he_trabajado"]),

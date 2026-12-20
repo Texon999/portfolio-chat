@@ -38,8 +38,8 @@ export class AnswerQuestionUseCase {
     this.clock = deps.clock ?? (() => new Date());
   }
 
-  getProfile() {
-    const profile = this.deps.knowledge.getProfile();
+  async getProfile() {
+    const profile = await this.deps.knowledge.getProfile();
     const expired = this.validityPolicy.isExpired(
       profile.availability.validUntil,
       this.clock(),
@@ -68,11 +68,11 @@ export class AnswerQuestionUseCase {
     return this.deps.knowledge.getChips();
   }
 
-  answerByChip(
+  async answerByChip(
     entryId: string,
     preferredLanguage?: Language,
-  ): ChatResponse | null {
-    const entry = this.deps.knowledge.getEntryById(entryId);
+  ): Promise<ChatResponse | null> {
+    const entry = await this.deps.knowledge.getEntryById(entryId);
     if (!entry) return null;
 
     const language = preferredLanguage ?? "es";
@@ -126,7 +126,7 @@ export class AnswerQuestionUseCase {
     }
 
     // 3. Llamada única a Gemini con la base vigente (las entradas vencidas no se envían como actuales)
-    const allEntries = this.deps.knowledge.getAllEntries();
+    const allEntries = await this.deps.knowledge.getAllEntries();
     const activeEntries = allEntries.filter(
       (entry) => !this.validityPolicy.isExpired(entry.validUntil, now),
     );
@@ -137,7 +137,7 @@ export class AnswerQuestionUseCase {
         question: input.message.trim(),
         language,
         entries: activeEntries,
-        unworkedTopics: this.deps.knowledge.getUnworkedTopics(),
+        unworkedTopics: await this.deps.knowledge.getUnworkedTopics(),
       });
 
       // 4. Verificación estricta de IDs citados y respondibilidad
@@ -191,7 +191,7 @@ export class AnswerQuestionUseCase {
     now: Date,
     reason: "quota_reached" | "llm_unavailable",
   ): Promise<ChatResponse> {
-    const entries = this.deps.knowledge.getAllEntries();
+    const entries = await this.deps.knowledge.getAllEntries();
     const best = this.localMatcher.findBestMatch(question, entries);
 
     if (!best) {
