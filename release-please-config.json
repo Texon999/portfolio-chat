@@ -1,0 +1,12 @@
+{
+  "release-type": "node",
+  "packages": {
+    ".": { "release-type": "node" }
+  },
+  "changelog-sections": [
+    { "type": "feat", "section": "Features" },
+    { "type": "fix", "section": "Fixes" },
+    { "type": "docs", "section": "Documentation" },
+    { "type": "chore", "section": "Maintenance", "hidden": true }
+  ]
+}
