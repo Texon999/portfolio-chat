@@ -4,3 +4,7 @@ GEMINI_MODEL=configure-a-current-model
 IP_HASH_SALT=replace-with-at-least-32-random-characters
 TURNSTILE_ENABLED=false
 # TURNSTILE_SECRET_KEY is required only when TURNSTILE_ENABLED=true.
+ADMIN_EMAIL=admin@example.test
+# Generate with `npm run admin:hash-password --workspace @portfolio-chat/api` and provide the password through stdin.
+ADMIN_PASSWORD_HASH=replace-with-the-generated-pbkdf2-sha256-record
+JWT_SECRET=replace-with-at-least-32-random-characters
