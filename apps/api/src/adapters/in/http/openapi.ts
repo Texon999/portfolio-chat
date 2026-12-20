@@ -1,6 +1,6 @@
 /**
  * Fuente de verdad OpenAPI 3.1 servida en GET /openapi.json y renderizada en GET /docs (Swagger UI).
- * Mantener sincronizada con schemas.ts y docs/openapi.yaml (verificado en tests/integration/http-api.test.ts).
+ * Mantener sincronizada con schemas.ts y docs/openapi.json (verificado en CI mediante openapi:generate).
  */
 export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
   return {
@@ -146,6 +146,33 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
                 },
               },
             },
+          },
+        },
+      },
+      "/api/chat/feedback": {
+        post: {
+          tags: ["Chat"],
+          summary: "Guarda feedback sobre una respuesta",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["requestId", "helpful"],
+                  properties: {
+                    requestId: { type: "string", format: "uuid" },
+                    helpful: { type: "boolean" },
+                    comment: { type: "string", maxLength: 280 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": { description: "Feedback guardado" },
+            "400": { description: "Solicitud inválida" },
+            "404": { description: "Conversación desconocida" },
           },
         },
       },
@@ -539,11 +566,29 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
         },
         ErrorResponse: {
           type: "object",
-          required: ["error", "message"],
+          required: ["error", "requestId"],
           properties: {
-            error: { type: "string" },
-            message: { type: "string" },
-            details: { type: "array", items: { type: "string" } },
+            error: {
+              type: "object",
+              required: ["code", "message"],
+              properties: {
+                code: {
+                  type: "string",
+                  enum: [
+                    "INVALID_REQUEST",
+                    "UNAUTHORIZED",
+                    "FORBIDDEN",
+                    "NOT_FOUND",
+                    "RATE_LIMITED",
+                    "INTERNAL",
+                    "NOT_READY",
+                  ],
+                },
+                message: { type: "string" },
+                details: { type: "array", items: { type: "string" } },
+              },
+            },
+            requestId: { type: "string", format: "uuid" },
           },
         },
       },

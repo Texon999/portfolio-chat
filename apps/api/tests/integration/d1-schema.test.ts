@@ -6,6 +6,7 @@ import { D1AdminAdapter } from "../../src/adapters/out/admin/D1AdminAdapter";
 import { AllowAllRateLimitAdapter } from "../../src/adapters/out/d1-rate-limit/D1RateLimitAdapter";
 import { NoopUnansweredLogAdapter } from "../../src/adapters/out/d1-unanswered/D1UnansweredLogAdapter";
 import { AnswerQuestionUseCase } from "../../src/application/use-cases/AnswerQuestionUseCase";
+import { D1ChatEventAdapter } from "../../src/adapters/out/d1-events/D1ChatEventAdapter";
 
 const db = (env as typeof env & { DB: D1Database }).DB;
 
@@ -195,6 +196,44 @@ describe("D1 content schema", () => {
         )
         .run(),
     ).rejects.toThrow();
+  });
+
+  it("stores PII-free chat telemetry and links feedback to a request", async () => {
+    const requestId = crypto.randomUUID();
+    const events = new D1ChatEventAdapter(db);
+    await events.record(
+      requestId,
+      {
+        status: "no_answer",
+        language: "es",
+        answer: "Aún no documentado",
+        usedEntryIds: [],
+        sources: [],
+        usedLlm: false,
+      },
+      12,
+      "2026-12-20T00:00:00.000Z",
+    );
+    await expect(
+      events.feedback(
+        requestId,
+        true,
+        "La respuesta fue clara",
+        "2026-12-20T00:01:00.000Z",
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      events.feedback(
+        crypto.randomUUID(),
+        false,
+        undefined,
+        "2026-12-20T00:02:00.000Z",
+      ),
+    ).resolves.toBe(false);
+    await db
+      .prepare("DELETE FROM chat_events WHERE request_id = ?")
+      .bind(requestId)
+      .run();
   });
 
   it("reads only published entries and maps translations, chips and profile", async () => {

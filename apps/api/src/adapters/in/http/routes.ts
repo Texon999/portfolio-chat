@@ -13,6 +13,7 @@ import type {
   SuggestedChip,
 } from "../../../domain/model/KnowledgeEntry";
 import type { RateLimitPort } from "../../../application/ports/RateLimitPort";
+import type { ChatEventPort } from "../../../application/ports/ChatEventPort";
 import { z } from "zod";
 
 const AdminEntrySchema = z.object({
@@ -56,6 +57,8 @@ export interface HttpAppOptions {
   adminAuth?: AdminAuthPort;
   adminData?: AdminDataPort;
   adminRateLimit?: RateLimitPort;
+  events?: ChatEventPort;
+  defer?: (promise: Promise<unknown>) => void;
 }
 
 export function createHttpApp(
@@ -360,7 +363,9 @@ export function createHttpApp(
           error: {
             code: "INVALID_REQUEST",
             message: "La entrada no cumple el esquema requerido.",
-            details: parsed.error.issues,
+            details: parsed.error.issues.map(
+              (issue) => `${issue.path.join(".")}: ${issue.message}`,
+            ),
           },
           requestId: c.get("requestId"),
         },
@@ -437,7 +442,9 @@ export function createHttpApp(
           error: {
             code: "INVALID_REQUEST",
             message: "Perfil inválido.",
-            details: parsed.error.issues,
+            details: parsed.error.issues.map(
+              (issue) => `${issue.path.join(".")}: ${issue.message}`,
+            ),
           },
           requestId: c.get("requestId"),
         },
@@ -480,7 +487,9 @@ export function createHttpApp(
           error: {
             code: "INVALID_REQUEST",
             message: "Chips inválidos.",
-            details: parsed.error.issues,
+            details: parsed.error.issues.map(
+              (issue) => `${issue.path.join(".")}: ${issue.message}`,
+            ),
           },
           requestId: c.get("requestId"),
         },
@@ -544,7 +553,9 @@ export function createHttpApp(
           error: {
             code: "INVALID_REQUEST",
             message: "La entrada no cumple el esquema requerido.",
-            details: parsed.error.issues,
+            details: parsed.error.issues.map(
+              (issue) => `${issue.path.join(".")}: ${issue.message}`,
+            ),
           },
           requestId: c.get("requestId"),
         },
@@ -623,7 +634,9 @@ export function createHttpApp(
           error: {
             code: "INVALID_REQUEST",
             message: "La entrada no cumple el esquema requerido.",
-            details: parsed.error.issues,
+            details: parsed.error.issues.map(
+              (issue) => `${issue.path.join(".")}: ${issue.message}`,
+            ),
           },
           requestId: c.get("requestId"),
         },
@@ -650,6 +663,7 @@ export function createHttpApp(
   );
 
   app.post("/api/chat/chip", async (c) => {
+    const started = clock().getTime();
     const body = await c.req.json().catch(() => null);
     const parsed = ChipRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -685,10 +699,32 @@ export function createHttpApp(
       );
     }
 
+    if (options.events) {
+      const eventWrite = options.events.record(
+        c.get("requestId"),
+        response,
+        clock().getTime() - started,
+        clock().toISOString(),
+      );
+      if (options.defer)
+        options.defer(
+          eventWrite.catch((error: unknown) =>
+            console.error(
+              JSON.stringify({
+                event: "chat_event_write_failed",
+                requestId: c.get("requestId"),
+                error: String(error),
+              }),
+            ),
+          ),
+        );
+      else await eventWrite;
+    }
     return c.json({ ...response, requestId: c.get("requestId") });
   });
 
   app.post("/api/chat", async (c) => {
+    const started = clock().getTime();
     const body = await c.req.json().catch(() => null);
     const parsed = ChatRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -753,7 +789,78 @@ export function createHttpApp(
       ipAddress,
     });
 
+    if (options.events) {
+      const eventWrite = options.events.record(
+        c.get("requestId"),
+        response,
+        clock().getTime() - started,
+        clock().toISOString(),
+      );
+      if (options.defer)
+        options.defer(
+          eventWrite.catch((error: unknown) =>
+            console.error(
+              JSON.stringify({
+                event: "chat_event_write_failed",
+                requestId: c.get("requestId"),
+                error: String(error),
+              }),
+            ),
+          ),
+        );
+      else await eventWrite;
+    }
     return c.json({ ...response, requestId: c.get("requestId") });
+  });
+
+  app.post("/api/chat/feedback", async (c) => {
+    const parsed = z
+      .object({
+        requestId: z.string().uuid(),
+        helpful: z.boolean(),
+        comment: z.string().max(280).optional(),
+      })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success)
+      return c.json(
+        {
+          error: {
+            code: "INVALID_REQUEST",
+            message: "Feedback inválido.",
+            details: parsed.error.issues.map(
+              (issue) => `${issue.path.join(".")}: ${issue.message}`,
+            ),
+          },
+          requestId: c.get("requestId"),
+        },
+        400,
+      );
+    if (!options.events)
+      return c.json(
+        {
+          error: { code: "NOT_READY", message: "Feedback no está disponible." },
+          requestId: c.get("requestId"),
+        },
+        503,
+      );
+    const recorded = await options.events.feedback(
+      parsed.data.requestId,
+      parsed.data.helpful,
+      parsed.data.comment,
+      clock().toISOString(),
+    );
+    return recorded
+      ? c.json({ ok: true, requestId: c.get("requestId") })
+      : c.json(
+          {
+            error: {
+              code: "NOT_FOUND",
+              message: "No existe esa conversación.",
+            },
+            requestId: c.get("requestId"),
+          },
+          404,
+        );
   });
 
   return app;
