@@ -8,8 +8,9 @@ GLOBAL_DAILY_LIMIT = "250"
 ALLOWED_ORIGIN = "http://localhost:5173"
 # Define GEMINI_MODEL en wrangler secret o [vars] tras confirmarlo en Google AI Studio
 
-# Fase 2: descomentar tras crear la base D1 con `wrangler d1 create portfolio-chat-db`
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "portfolio-chat-db"
-# database_id = ""
+[[d1_databases]]
+binding = "DB"
+database_name = "portfolio-chat-db"
+# Replace with the D1 database UUID created for this deployment.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

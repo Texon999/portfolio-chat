@@ -10,15 +10,33 @@ export class D1UnansweredLogAdapter implements UnansweredLogPort {
   constructor(private readonly db: D1Database) {}
 
   async record(entry: UnansweredLogRecord): Promise<void> {
+    const normalized = entry.sanitizedQuestion
+      .normalize("NFKC")
+      .trim()
+      .toLocaleLowerCase(entry.language);
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(normalized),
+    );
+    const textHash = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    const reason =
+      entry.reason === "no_local_fallback" ? "llm_unavailable" : "no_match";
     await this.db
       .prepare(
-        `INSERT INTO unanswered_questions (sanitized_question, language, reason, created_at)
-         VALUES (?1, ?2, ?3, ?4)`,
+        `INSERT INTO pending_questions (id, text_sanitized, text_hash, language, reason, first_seen, last_seen)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+         ON CONFLICT(text_hash) DO UPDATE SET
+           occurrences = pending_questions.occurrences + 1,
+           last_seen = excluded.last_seen`,
       )
       .bind(
+        crypto.randomUUID(),
         entry.sanitizedQuestion,
+        textHash,
         entry.language,
-        entry.reason,
+        reason,
         entry.createdAt,
       )
       .run();

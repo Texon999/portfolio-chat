@@ -11,7 +11,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["@cloudflare/workers-types"]
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "../../knowledge/*.json"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "seeds/**/*.json"]
 }

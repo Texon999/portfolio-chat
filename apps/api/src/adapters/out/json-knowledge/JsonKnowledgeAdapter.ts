@@ -47,23 +47,23 @@ export class JsonKnowledgeAdapter implements KnowledgePort {
     }
   }
 
-  getProfile(): ProfileInfo {
+  async getProfile(): Promise<ProfileInfo> {
     return this.profile;
   }
 
-  getAllEntries(): KnowledgeEntry[] {
+  async getAllEntries(): Promise<KnowledgeEntry[]> {
     return [...this.entries];
   }
 
-  getEntryById(id: string): KnowledgeEntry | null {
+  async getEntryById(id: string): Promise<KnowledgeEntry | null> {
     return this.entryMap.get(id) ?? null;
   }
 
-  getChips(): SuggestedChip[] {
+  async getChips(): Promise<SuggestedChip[]> {
     return [...this.chips];
   }
 
-  getUnworkedTopics(): UnworkedTopics {
+  async getUnworkedTopics(): Promise<UnworkedTopics> {
     return this.unworkedTopics;
   }
 }

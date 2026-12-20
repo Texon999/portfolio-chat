@@ -1,82 +1,69 @@
-# Portfolio Chat — Base verificable (API + OpenAPI/Swagger + Tests + Spec de Frontend)
+# Portfolio Chat
 
-Portafolio interactivo pensado para **reclutadores** y **revisores técnicos**: cabecera clara con datos esenciales, chips de preguntas sugeridas que responden directo desde JSON y un chat respaldado por una base escrita a mano y verificable.
+Plantilla pública para un chat de portafolio verificable. El dueño escribe el contenido, D1 lo guarda y la API devuelve texto de entradas publicadas. Las claves y secretos se configuran fuera de Git; este repositorio nunca necesita una copia privada con claves.
 
-> **Meta:** Tener un corte vertical desplegado y verificado antes del **29 de enero de 2027** (inicio de etapa práctica; 6 semanas desde el 18 de diciembre de 2026).
+## Stack y estructura
 
-## Qué contiene esta base (nada vacío)
+- API: TypeScript, Cloudflare Workers, Hono, Zod y D1.
+- Web: React, Vite y Tailwind.
+- Pruebas: Vitest y el plugin oficial de Cloudflare para el runtime Workers y D1 local.
+- `apps/api/src/domain` y `application`: reglas y casos de uso.
+- `apps/api/src/adapters`: HTTP, Gemini y persistencia D1.
+- `apps/api/migrations`: esquema versionado.
+- `apps/api/seeds/development`: contenido de desarrollo marcado; empieza como borrador.
 
-Cada carpeta trae código base compilable, contratos claros y pruebas de flujo listas para usar como **fuente de la verdad** al trabajar solo o con un agente (Claude Code, etc.):
+## Inicio local
 
-- **`knowledge/`**: `profile.json` (cabecera), `entries.json` (entradas verificables), `chips.json` (accesos directos sin LLM) y `unworked-topics.json`.
-- **`apps/api/`**:
-  - `src/domain/`: modelos puros, políticas (`MessageFilterPolicy`, `ValidityPolicy`, `PiiSanitizerPolicy`) y buscador local de respaldo (`LocalKnowledgeMatcher`).
-  - `src/application/`: puertos (`LlmPort`, `KnowledgePort`, `RateLimitPort`, `UnansweredLogPort`) y caso de uso completo (`AnswerQuestionUseCase`).
-  - `src/adapters/in/http/`: esquemas Zod, especificación **OpenAPI 3.1** (`openapi.ts`), **Swagger UI** en `GET /docs`, spec JSON en `GET /openapi.json` y rutas Hono (`routes.ts`).
-  - `src/adapters/out/`: `json-knowledge` (validado con Zod), `gemini` (prompt blindado + JSON estructurado + timeout), `d1-rate-limit` (hash SHA-256 + adaptador noop MVP y esqueleto D1) y `d1-unanswered`.
-  - `migrations/0001_init.sql`: esquema SQL inicial para Cloudflare D1 (Fase 2).
-  - `tests/`: integridad del JSON, pruebas unitarias de políticas/caducidad/PII, **flujo completo del caso de uso** con dobles en memoria e **integración HTTP + contrato OpenAPI/Swagger**.
-- **`apps/web/`**:
-  - `FRONTEND_SPEC.md`: especificación visual, UX, estados, accesibilidad y contrato para implementar el frontend sin improvisar.
-  - `src/`: tipos sincronizados con el backend (`types/api.ts`), cliente HTTP (`services/chatApi.ts`), hook de estado (`hooks/usePortfolioChat.ts`), componentes base y `App.tsx`.
-  - `e2e/portfolio-chat.spec.ts`: pruebas E2E en Playwright con respuestas simuladas (0 consumo de cuota).
-- **`docs/`**: `openapi.yaml` (referencia legible), `engineering-checklist.md` y ADRs (`0001` y `0002`).
-- **`.dependency-cruiser.cjs` y `.github/workflows/ci.yml`**: verificación automática de la arquitectura hexagonal.
+Requisitos: Node 22 y npm.
 
-## Endpoints documentados en Swagger / OpenAPI
-
-| Método | Ruta             | Propósito                                                        | ¿Llama a Gemini?              |
-| ------ | ---------------- | ---------------------------------------------------------------- | ----------------------------- |
-| `GET`  | `/api/health`    | Estado básico del servicio                                       | No                            |
-| `GET`  | `/api/profile`   | Datos públicos de la cabecera y vigencia de disponibilidad       | No                            |
-| `GET`  | `/api/chips`     | Lista de preguntas sugeridas                                     | No                            |
-| `POST` | `/api/chat/chip` | Respuesta directa desde JSON por `entryId`                       | No                            |
-| `POST` | `/api/chat`      | Pipeline completo (filtros → límite → LLM o modo degradado `5b`) | Solo si pasa filtros y límite |
-| `GET`  | `/openapi.json`  | Especificación OpenAPI 3.1 en JSON                               | No                            |
-| `GET`  | `/docs`          | Interfaz interactiva **Swagger UI**                              | No                            |
-
-## Cómo arrancar en local (primeros pasos)
-
-> No se fijan números de versión inventados en `package.json`: instala las versiones compatibles vigentes al iniciar tu entorno y confirma compatibilidad con Cloudflare Workers en su documentación oficial.
-
-### 1. Instalar dependencias
-
-```bash
-# Backend
+```sh
+npm ci
 cd apps/api
-npm install hono zod
-npm install -D typescript vitest wrangler @cloudflare/workers-types dependency-cruiser
-
-# Frontend
-cd ../web
-npm install react react-dom
-npm install -D typescript vite @vitejs/plugin-react tailwindcss @types/react @types/react-dom @playwright/test
+cp .dev.vars.example .dev.vars
+npx wrangler d1 migrations apply portfolio-chat-db --local --config wrangler.toml --force
+npm run kb:import -- --input seeds/development/knowledge.json
+npm run dev
 ```
 
-### 2. Verificar la base desde el día 1
+El seed de desarrollo se importa como `draft`. Para probar las respuestas públicas, puedes publicarlo en la base local con `npm run kb:import -- --input seeds/development/knowledge.json --publish`. Revisa cada respuesta antes de publicar datos en cualquier base remota.
 
-```bash
-cd apps/api
+En otra terminal, inicia el cliente web:
+
+```sh
+npm run dev --workspace @portfolio-chat/web
+```
+
+Configura `GEMINI_API_KEY`, `GEMINI_MODEL` e `IP_HASH_SALT` en `apps/api/.dev.vars` para desarrollo. En despliegues, usa secretos de Cloudflare. `GEMINI_MODEL` se elige en Google AI Studio y no está fijado en el código.
+
+## Scripts
+
+Desde la raíz:
+
+```sh
+npm run lint
+npm run format:check
 npm run typecheck
 npm test
-# Desde la raíz del repo:
-npx dependency-cruiser --config .dependency-cruiser.cjs apps/api/src
+npm run check:boundaries
+npm run build
 ```
 
-### 3. Completar tus datos reales antes de publicar
+Desde `apps/api`:
 
-1. Rellena `knowledge/profile.json` con tu nombre real, rol, modalidad y enlaces públicos (GitHub, LinkedIn, CV).
-2. Amplía `knowledge/entries.json` a **15–20 entradas cortas y verificables** (dejando `en: ""` en las que aún no traduzcas).
-3. Copia `.env.example` a `apps/api/.dev.vars` (sin subirlo a Git) y verifica en **Google AI Studio** el modelo disponible en capa gratuita antes de definir `GEMINI_MODEL`.
-4. Revisa las cuotas vigentes de Workers, D1 y KV en `developers.cloudflare.com` antes de activar los adaptadores D1 en Fase 2.
+```sh
+npm run kb:import -- --input seeds/development/knowledge.json
+npm run kb:export -- --output ./kb-export.json
+npm run kb:import -- --input ./kb-export.json --preserve-status
+```
 
-## Orden recomendado de evolución
+Para una base remota, añade `--remote` y `--database <nombre>`. El import deja las entradas en borrador; `--publish` publica el contenido validado en la base elegida. Ver [respaldos D1](docs/d1-backup.md).
 
-1. **Semana 1:** Completar `profile.json` y 15–20 entradas en `entries.json` + correr `npm test`.
-2. **Semanas 2–3:** Levantar Worker local (`wrangler dev`), probar endpoints en `/docs` (Swagger UI), conectar `apps/web` y probar flujo completo.
-3. **Semana 4:** Desplegar en Cloudflare Workers + Pages y activar GitHub Actions (`ci.yml`).
-4. **Semanas 5–6:** Activar `D1RateLimitAdapter` y `D1UnansweredLogAdapter` con `migrations/0001_init.sql`, correr Playwright E2E y añadir Turnstile si se requiere antes del **29 de enero de 2027**.
+## API
 
-## Nota sobre Swagger UI en producción
+La especificación actual se sirve en `GET /openapi.json` y la documentación interactiva en `GET /docs`. Rutas públicas implementadas: `GET /api/health`, `GET /api/profile`, `GET /api/chips`, `POST /api/chat/chip` y `POST /api/chat`.
 
-`GET /docs` carga Swagger UI desde CDN para mantener el Worker ligero y sin dependencias extra en el arranque. Si más adelante aplicas una política CSP estricta sin CDN externo, puedes migrar a `@hono/swagger-ui` (o autohospedar los estáticos de `swagger-ui-dist`) y/o generar `openapi.ts` desde `@hono/zod-openapi`.
+## Secretos y contribuciones
+
+No guardes API keys, contraseñas, tokens o valores de producción en commits. `.dev.vars` y archivos `.env` están ignorados por Git. Si alguna credencial se filtra, revócala en su proveedor y reemplázala.
+
+Consulta [SECURITY.md](SECURITY.md) y [CONTRIBUTING.md](CONTRIBUTING.md) para reportar problemas y contribuir.

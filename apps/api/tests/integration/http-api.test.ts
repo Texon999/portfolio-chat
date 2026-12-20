@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import chipsRaw from "../../../../knowledge/chips.json";
-import entriesRaw from "../../../../knowledge/entries.json";
-import profileRaw from "../../../../knowledge/profile.json";
-import unworkedTopicsRaw from "../../../../knowledge/unworked-topics.json";
+import devBundle from "../../seeds/development/knowledge.json";
 import { createHttpApp } from "../../src/adapters/in/http/routes";
 import { ChatResponseSchema } from "../../src/adapters/in/http/schemas";
 import { AllowAllRateLimitAdapter } from "../../src/adapters/out/d1-rate-limit/D1RateLimitAdapter";
@@ -12,10 +9,10 @@ import { AnswerQuestionUseCase } from "../../src/application/use-cases/AnswerQue
 
 function buildTestApp() {
   const knowledge = new JsonKnowledgeAdapter({
-    profile: profileRaw,
-    entries: entriesRaw,
-    chips: chipsRaw,
-    unworkedTopics: unworkedTopicsRaw,
+    profile: devBundle.profile,
+    entries: devBundle.entries,
+    chips: devBundle.chips,
+    unworkedTopics: devBundle.unworkedTopics,
   });
 
   const useCase = new AnswerQuestionUseCase({

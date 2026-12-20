@@ -24,5 +24,6 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm run check:boundaries
+      - run: npm run db:migrate:local --workspace @portfolio-chat/api
       - run: npm test
       - run: npm run build

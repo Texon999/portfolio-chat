@@ -8,17 +8,23 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check:boundaries": "depcruise --config ../../.dependency-cruiser.cjs src"
+    "check:boundaries": "depcruise --config ../../.dependency-cruiser.cjs \"src/**/*.ts\"",
+    "db:migrate:local": "wrangler d1 migrations apply portfolio-chat-db --local --config wrangler.toml --force",
+    "kb:import": "tsx scripts/kb.ts import",
+    "kb:export": "tsx scripts/kb.ts export"
   },
   "dependencies": {
     "hono": "^4.6.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20241205.0",
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@swc/core": "^1.16.31",
     "dependency-cruiser": "^16.10.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8",
-    "wrangler": "^3.99.0"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.0"
   }
 }
