@@ -5,6 +5,19 @@ import { D1KnowledgeAdapter } from "./adapters/out/d1-knowledge/D1KnowledgeAdapt
 import { D1RouteCacheAdapter } from "./adapters/out/d1-route-cache/D1RouteCacheAdapter";
 import { GeminiLlmAdapter } from "./adapters/out/gemini/GeminiLlmAdapter";
 import { AnswerQuestionUseCase } from "./application/use-cases/AnswerQuestionUseCase";
+import { z } from "zod";
+
+const EnvSchema = z.object({
+  GEMINI_API_KEY: z.string().min(1),
+  GEMINI_MODEL: z.string().min(1),
+  IP_HASH_SALT: z.string().min(32),
+  DB: z.custom<D1Database>((value) => value !== undefined),
+  TURNSTILE_ENABLED: z.enum(["true", "false"]).default("false"),
+  TURNSTILE_SECRET_KEY: z.string().optional(),
+  RATE_LIMIT_PER_MINUTE: z.string().regex(/^\d+$/).default("20"),
+  GLOBAL_DAILY_LIMIT: z.string().regex(/^\d+$/).default("250"),
+  ALLOWED_ORIGIN: z.string().min(1).default("http://localhost:5173"),
+});
 
 export interface WorkerEnv {
   GEMINI_API_KEY?: string;
@@ -13,25 +26,25 @@ export interface WorkerEnv {
   RATE_LIMIT_PER_MINUTE?: string;
   GLOBAL_DAILY_LIMIT?: string;
   ALLOWED_ORIGIN?: string;
+  TURNSTILE_ENABLED?: string;
+  TURNSTILE_SECRET_KEY?: string;
   DB?: D1Database;
 }
 
 function buildAppForEnv(env: WorkerEnv) {
-  if (!env.DB) throw new Error("D1 binding DB is required.");
-  const knowledgeAdapter = new D1KnowledgeAdapter(env.DB);
-  const rateLimit = env.IP_HASH_SALT
-    ? new D1RateLimitAdapter({
-        db: env.DB,
-        salt: env.IP_HASH_SALT,
-        perMinuteLimit: Number(env.RATE_LIMIT_PER_MINUTE ?? 20),
-        globalDailyLimit: Number(env.GLOBAL_DAILY_LIMIT ?? 250),
-      })
-    : { checkAndConsume: async () => ({ allowed: true as const }) };
-  const unansweredLog = new D1UnansweredLogAdapter(env.DB);
+  const config = EnvSchema.parse(env);
+  const knowledgeAdapter = new D1KnowledgeAdapter(config.DB);
+  const rateLimit = new D1RateLimitAdapter({
+    db: config.DB,
+    salt: config.IP_HASH_SALT,
+    perMinuteLimit: Number(config.RATE_LIMIT_PER_MINUTE),
+    globalDailyLimit: Number(config.GLOBAL_DAILY_LIMIT),
+  });
+  const unansweredLog = new D1UnansweredLogAdapter(config.DB);
 
   const llm = new GeminiLlmAdapter({
-    apiKey: env.GEMINI_API_KEY ?? "",
-    model: env.GEMINI_MODEL ?? "",
+    apiKey: config.GEMINI_API_KEY,
+    model: config.GEMINI_MODEL,
   });
 
   const useCase = new AnswerQuestionUseCase({
@@ -39,12 +52,14 @@ function buildAppForEnv(env: WorkerEnv) {
     llm,
     rateLimit,
     unansweredLog,
-    routeCache: new D1RouteCacheAdapter(env.DB),
+    routeCache: new D1RouteCacheAdapter(config.DB),
   });
 
   return createHttpApp({
     useCase,
-    allowedOrigin: env.ALLOWED_ORIGIN,
+    allowedOrigin: config.ALLOWED_ORIGIN,
+    turnstileEnabled: config.TURNSTILE_ENABLED === "true",
+    turnstileSecret: config.TURNSTILE_SECRET_KEY,
   });
 }
 

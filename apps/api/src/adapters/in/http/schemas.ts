@@ -17,6 +17,7 @@ export const ChipRequestSchema = z.object({
 });
 
 export const ChatResponseSchema = z.object({
+  requestId: z.string().uuid(),
   status: z.enum([
     "answered",
     "chip_direct",

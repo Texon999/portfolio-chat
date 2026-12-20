@@ -118,6 +118,9 @@ export class AnswerQuestionUseCase {
       input.ipAddress ?? "unknown",
       now,
     );
+    if (!limit.allowed && limit.reason === "burst_limit") {
+      throw new Error("RATE_LIMITED");
+    }
     if (!limit.allowed) {
       return this.buildDegradedResponse(
         input.message,
