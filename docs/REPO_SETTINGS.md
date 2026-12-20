@@ -9,6 +9,7 @@ Import `.github/rulesets/tag-protection.json` to block deletion, updates and for
 ## Security settings to enable manually
 
 - Enable secret scanning and push protection.
+- Enable the dependency graph; `Dependency review` cannot query the diff API without it.
 - Enable Dependabot alerts and security updates.
 - Turn on private vulnerability reporting.
 - If code scanning uses default setup, disable it before enabling `.github/workflows/codeql.yml`; two CodeQL configurations for the same language conflict.
