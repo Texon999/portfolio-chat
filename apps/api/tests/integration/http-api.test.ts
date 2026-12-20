@@ -40,6 +40,7 @@ describe("HTTP API + OpenAPI/Swagger", () => {
 
   it("expone /api/health, /api/profile y /api/chips", async () => {
     expect((await app.request("/api/health")).status).toBe(200);
+    expect((await app.request("/api/ready")).status).toBe(200);
     expect((await app.request("/api/profile")).status).toBe(200);
     const chipsRes = await app.request("/api/chips");
     expect(chipsRes.status).toBe(200);
@@ -112,8 +113,9 @@ describe("HTTP API + OpenAPI/Swagger", () => {
       body: JSON.stringify({ message: "¿Qué stack backend usas?" }),
     });
     expect(chatRes.status).toBe(200);
-    expect(ChatResponseSchema.parse(await chatRes.json()).status).toBe(
-      "answered",
-    );
+    const chat = ChatResponseSchema.parse(await chatRes.json());
+    expect(chat.status).toBe("answered");
+    expect(chat.requestId).toMatch(/[0-9a-f-]{36}/);
+    expect(chatRes.headers.get("x-request-id")).toBe(chat.requestId);
   });
 });

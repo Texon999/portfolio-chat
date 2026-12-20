@@ -34,6 +34,16 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
           },
         },
       },
+      "/api/ready": {
+        get: {
+          tags: ["Sistema"],
+          summary: "Comprueba disponibilidad de D1",
+          responses: {
+            "200": { description: "D1 disponible" },
+            "503": { description: "D1 no disponible" },
+          },
+        },
+      },
       "/api/profile": {
         get: {
           tags: ["Portafolio"],
@@ -272,6 +282,7 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
         ChatResponse: {
           type: "object",
           required: [
+            "requestId",
             "status",
             "language",
             "answer",
@@ -280,6 +291,7 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
             "usedLlm",
           ],
           properties: {
+            requestId: { type: "string", format: "uuid" },
             status: { $ref: "#/components/schemas/ChatStatus" },
             language: { $ref: "#/components/schemas/Language" },
             answer: { type: "string" },
@@ -289,6 +301,7 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
               items: { $ref: "#/components/schemas/ChatSource" },
             },
             usedLlm: { type: "boolean" },
+            lowConfidence: { type: "boolean" },
             note: { type: "string" },
           },
         },

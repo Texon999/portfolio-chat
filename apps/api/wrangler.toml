@@ -2,6 +2,9 @@ name = "portfolio-chat-api"
 main = "src/main.ts"
 compatibility_date = "2026-12-01"
 
+[observability]
+enabled = true
+
 [vars]
 RATE_LIMIT_PER_MINUTE = "20"
 GLOBAL_DAILY_LIMIT = "250"
