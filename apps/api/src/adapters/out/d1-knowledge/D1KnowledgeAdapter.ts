@@ -76,6 +76,14 @@ export class D1KnowledgeAdapter implements KnowledgePort {
     };
   }
 
+  async getKbVersion(): Promise<number> {
+    const row = await this.db
+      .prepare("SELECT kb_version FROM meta WHERE id = 1")
+      .first<{ kb_version: number }>();
+    if (!row) throw new Error("The D1 knowledge version is missing.");
+    return row.kb_version;
+  }
+
   async getAllEntries(): Promise<KnowledgeEntry[]> {
     const rows = await this.db
       .prepare(

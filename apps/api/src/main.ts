@@ -2,6 +2,7 @@ import { createHttpApp } from "./adapters/in/http/routes";
 import { D1RateLimitAdapter } from "./adapters/out/d1-rate-limit/D1RateLimitAdapter";
 import { D1UnansweredLogAdapter } from "./adapters/out/d1-unanswered/D1UnansweredLogAdapter";
 import { D1KnowledgeAdapter } from "./adapters/out/d1-knowledge/D1KnowledgeAdapter";
+import { D1RouteCacheAdapter } from "./adapters/out/d1-route-cache/D1RouteCacheAdapter";
 import { GeminiLlmAdapter } from "./adapters/out/gemini/GeminiLlmAdapter";
 import { AnswerQuestionUseCase } from "./application/use-cases/AnswerQuestionUseCase";
 
@@ -38,6 +39,7 @@ function buildAppForEnv(env: WorkerEnv) {
     llm,
     rateLimit,
     unansweredLog,
+    routeCache: new D1RouteCacheAdapter(env.DB),
   });
 
   return createHttpApp({

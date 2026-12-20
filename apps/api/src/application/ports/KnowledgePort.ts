@@ -11,4 +11,5 @@ export interface KnowledgePort {
   getEntryById(id: string): Promise<KnowledgeEntry | null>;
   getChips(): Promise<SuggestedChip[]>;
   getUnworkedTopics(): Promise<UnworkedTopics>;
+  getKbVersion(): Promise<number>;
 }

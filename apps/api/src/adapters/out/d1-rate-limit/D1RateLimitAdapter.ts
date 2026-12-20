@@ -36,14 +36,14 @@ export class D1RateLimitAdapter implements RateLimitPort {
     const ipKey = `ip:${minuteSlot}:${ipHash}`;
     const globalKey = `global:${daySlot}`;
 
-    const globalCount = await this.incrementAndGet(globalKey, iso);
-    if (globalCount > this.options.globalDailyLimit) {
-      return { allowed: false, reason: "global_daily_limit" };
-    }
-
     const ipCount = await this.incrementAndGet(ipKey, iso);
     if (ipCount > this.options.perMinuteLimit) {
       return { allowed: false, reason: "burst_limit" };
+    }
+
+    const globalCount = await this.incrementAndGet(globalKey, iso);
+    if (globalCount > this.options.globalDailyLimit) {
+      return { allowed: false, reason: "global_daily_limit" };
     }
 
     return { allowed: true };

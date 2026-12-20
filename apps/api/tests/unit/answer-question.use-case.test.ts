@@ -31,9 +31,10 @@ function makeFixture(options?: {
       if (options?.llmThrows) throw new Error("Simulated timeout");
       return (
         options?.llmDecision ?? {
-          answerable: true,
-          answer: "Trabajo con Express, Fastify y Spring Boot.",
-          usedEntryIds: ["stack-backend"],
+          intent: "portfolio_question",
+          entryIds: ["stack-backend"],
+          confidence: "high",
+          language: "es",
         }
       );
     },
@@ -117,9 +118,10 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
   it("rechaza si el LLM cita un ID inexistente y guarda la pregunta sin PII", async () => {
     const { useCase, logged } = makeFixture({
       llmDecision: {
-        answerable: true,
-        answer: "Invento",
-        usedEntryIds: ["id-que-no-existe"],
+        intent: "portfolio_question",
+        entryIds: ["id-que-no-existe"],
+        confidence: "high",
+        language: "es",
       },
     });
 
@@ -127,10 +129,44 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
       message: "¿Sabes COBOL? escríbeme a hr@empresa.com",
     });
 
-    expect(res.status).toBe("undocumented");
+    expect(res.status).toBe("no_answer");
     expect(logged).toHaveLength(1);
     expect(logged[0]?.reason).toBe("invalid_cited_id");
     expect(logged[0]?.sanitizedQuestion).not.toContain("hr@empresa.com");
+  });
+
+  it("answers medium confidence using D1 text and queues review", async () => {
+    const { useCase, logged } = makeFixture({
+      llmDecision: {
+        intent: "portfolio_question",
+        entryIds: ["stack-backend"],
+        confidence: "medium",
+        language: "es",
+      },
+    });
+    const result = await useCase.answerQuestion({
+      message: "¿Qué backend manejas?",
+    });
+    expect(result.status).toBe("answered");
+    expect(result.lowConfidence).toBe(true);
+    expect(result.answer).toContain("Express");
+    expect(logged[0]?.reason).toBe("low_confidence");
+  });
+
+  it("returns no_answer and queues low confidence", async () => {
+    const { useCase, logged } = makeFixture({
+      llmDecision: {
+        intent: "portfolio_question",
+        entryIds: [],
+        confidence: "low",
+        language: "es",
+      },
+    });
+    const result = await useCase.answerQuestion({
+      message: "¿Has trabajado con COBOL?",
+    });
+    expect(result.status).toBe("no_answer");
+    expect(logged[0]?.reason).toBe("llm_unanswerable");
   });
 
   it("entra en modo degradado (5b) cuando se excede el límite", async () => {

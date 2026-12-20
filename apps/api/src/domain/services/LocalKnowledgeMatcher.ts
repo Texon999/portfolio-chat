@@ -55,19 +55,15 @@ function tokenize(value: string): string[] {
 }
 
 export class LocalKnowledgeMatcher {
-  /**
-   * Respaldo determinista para modo degradado (5b) cuando Gemini falla o no hay cupo.
-   */
-  findBestMatch(
+  findTopMatches(
     question: string,
     entries: KnowledgeEntry[],
-  ): KnowledgeEntry | null {
+    limit = 12,
+  ): Array<{ entry: KnowledgeEntry; score: number }> {
     const normalizedQuestion = normalizeText(question);
     const queryTokens = tokenize(question);
-    if (queryTokens.length === 0) return null;
-
-    let bestEntry: KnowledgeEntry | null = null;
-    let bestScore = 0;
+    if (queryTokens.length === 0 || limit <= 0) return [];
+    const matches: Array<{ entry: KnowledgeEntry; score: number }> = [];
 
     for (const entry of entries) {
       let score = 0;
@@ -91,12 +87,24 @@ export class LocalKnowledgeMatcher {
         if (questionTokens.has(token)) score += 1;
       }
 
-      if (score > bestScore) {
-        bestScore = score;
-        bestEntry = entry;
-      }
+      if (score > 0) matches.push({ entry, score });
     }
 
-    return bestScore >= 2 ? bestEntry : null;
+    return matches
+      .sort(
+        (left, right) =>
+          right.score - left.score ||
+          left.entry.id.localeCompare(right.entry.id),
+      )
+      .slice(0, limit);
+  }
+
+  /** Deterministic candidate used only by the local degraded path. */
+  findBestMatch(
+    question: string,
+    entries: KnowledgeEntry[],
+  ): KnowledgeEntry | null {
+    const best = this.findTopMatches(question, entries, 1)[0];
+    return best && best.score >= 2 ? best.entry : null;
   }
 }

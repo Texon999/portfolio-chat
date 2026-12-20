@@ -121,7 +121,7 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
           responses: {
             "200": {
               description:
-                "Respuesta procesada (incluye answered, filtered, undocumented, expired y degraded)",
+                "Respuesta procesada (incluye answered, filtered, no_answer, expired y degraded)",
               content: {
                 "application/json": {
                   schema: { $ref: "#/components/schemas/ChatResponse" },
@@ -153,7 +153,7 @@ export function buildOpenApiDocument(serverUrl = "http://localhost:8787") {
             "answered",
             "chip_direct",
             "filtered",
-            "undocumented",
+            "no_answer",
             "degraded",
             "expired",
           ],
