@@ -21,7 +21,7 @@ export const ChatResponseSchema = z.object({
     "answered",
     "chip_direct",
     "filtered",
-    "undocumented",
+    "no_answer",
     "degraded",
     "expired",
   ]),
@@ -37,5 +37,6 @@ export const ChatResponseSchema = z.object({
     }),
   ),
   usedLlm: z.boolean(),
+  lowConfidence: z.boolean().optional(),
   note: z.string().optional(),
 });

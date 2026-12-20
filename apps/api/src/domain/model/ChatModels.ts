@@ -4,7 +4,7 @@ export type ChatStatus =
   | "answered"
   | "chip_direct"
   | "filtered"
-  | "undocumented"
+  | "no_answer"
   | "degraded"
   | "expired";
 
@@ -22,11 +22,13 @@ export interface ChatResponse {
   usedEntryIds: string[];
   sources: ChatSource[];
   usedLlm: boolean;
+  lowConfidence?: boolean;
   note?: string;
 }
 
 export interface LlmDecision {
-  answerable: boolean;
-  answer: string;
-  usedEntryIds: string[];
+  intent: "portfolio_question" | "off_topic" | "smalltalk" | "abuse";
+  entryIds: string[];
+  confidence: "high" | "medium" | "low";
+  language: Language;
 }

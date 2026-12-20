@@ -20,9 +20,10 @@ function buildTestApp() {
     llm: {
       async answer() {
         return {
-          answerable: true,
-          answer: "Trabajo con Express, Fastify y Spring Boot.",
-          usedEntryIds: ["stack-backend"],
+          intent: "portfolio_question",
+          entryIds: ["stack-backend"],
+          confidence: "high",
+          language: "es",
         };
       },
     },

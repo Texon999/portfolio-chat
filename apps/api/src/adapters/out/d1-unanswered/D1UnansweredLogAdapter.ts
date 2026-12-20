@@ -22,7 +22,11 @@ export class D1UnansweredLogAdapter implements UnansweredLogPort {
       byte.toString(16).padStart(2, "0"),
     ).join("");
     const reason =
-      entry.reason === "no_local_fallback" ? "llm_unavailable" : "no_match";
+      entry.reason === "no_local_fallback"
+        ? "llm_unavailable"
+        : entry.reason === "low_confidence"
+          ? "low_confidence"
+          : "no_match";
     await this.db
       .prepare(
         `INSERT INTO pending_questions (id, text_sanitized, text_hash, language, reason, first_seen, last_seen)

@@ -20,6 +20,9 @@ export interface RawKnowledgeBundle {
 }
 
 export class JsonKnowledgeAdapter implements KnowledgePort {
+  async getKbVersion(): Promise<number> {
+    return 1;
+  }
   private readonly profile: ProfileInfo;
   private readonly entries: KnowledgeEntry[];
   private readonly entryMap: Map<string, KnowledgeEntry>;

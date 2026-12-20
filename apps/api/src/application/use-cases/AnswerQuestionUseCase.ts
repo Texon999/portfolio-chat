@@ -11,6 +11,7 @@ import { LocalKnowledgeMatcher } from "../../domain/services/LocalKnowledgeMatch
 import type { KnowledgePort } from "../ports/KnowledgePort";
 import type { LlmPort } from "../ports/LlmPort";
 import type { RateLimitPort } from "../ports/RateLimitPort";
+import type { RouteCachePort } from "../ports/RouteCachePort";
 import type { UnansweredLogPort } from "../ports/UnansweredLogPort";
 
 export interface AnswerQuestionDependencies {
@@ -18,6 +19,7 @@ export interface AnswerQuestionDependencies {
   llm: LlmPort;
   rateLimit: RateLimitPort;
   unansweredLog: UnansweredLogPort;
+  routeCache?: RouteCachePort;
   clock?: () => Date;
 }
 
@@ -133,46 +135,100 @@ export class AnswerQuestionUseCase {
     const activeMap = new Map(activeEntries.map((entry) => [entry.id, entry]));
 
     try {
-      const decision = await this.deps.llm.answer({
-        question: input.message.trim(),
-        language,
-        entries: activeEntries,
-        unworkedTopics: await this.deps.knowledge.getUnworkedTopics(),
-      });
+      const shortlist = this.localMatcher
+        .findTopMatches(input.message, activeEntries, 12)
+        .map(({ entry }) => ({
+          id: entry.id,
+          questions: [
+            entry.question.es,
+            ...(entry.question.en ? [entry.question.en] : []),
+          ],
+          aliases: entry.aliases,
+        }));
+      const normalizedQuestion = input.message
+        .normalize("NFKC")
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLocaleLowerCase(language);
+      const kbVersion = await this.deps.knowledge.getKbVersion();
+      const cached = await this.deps.routeCache?.get(
+        normalizedQuestion,
+        kbVersion,
+      );
+      const decision =
+        cached ??
+        (await this.deps.llm.answer({
+          question: normalizedQuestion,
+          language,
+          entries: shortlist,
+        }));
+      if (!cached)
+        await this.deps.routeCache?.set(
+          normalizedQuestion,
+          kbVersion,
+          decision,
+        );
 
-      // 4. Verificación estricta de IDs citados y respondibilidad
-      if (!decision.answerable || decision.usedEntryIds.length === 0) {
+      if (decision.intent !== "portfolio_question") {
+        return {
+          status: "filtered",
+          language,
+          answer:
+            decision.intent === "smalltalk"
+              ? language === "en"
+                ? "Hi! Ask me about my experience or tech stack."
+                : "¡Hola! Pregúntame sobre mi experiencia o stack."
+              : language === "en"
+                ? "I can only help with questions about my portfolio."
+                : "Solo puedo ayudar con preguntas sobre mi portafolio.",
+          usedEntryIds: [],
+          sources: [],
+          usedLlm: true,
+        };
+      }
+      if (decision.confidence === "low" || decision.entryIds.length === 0) {
         await this.logUnanswered(
           input.message,
           language,
           "llm_unanswerable",
           now,
         );
-        return this.buildUndocumentedResponse(language);
+        return this.buildNoAnswerResponse(language);
       }
 
-      const validSources: ChatSource[] = [];
-      for (const id of decision.usedEntryIds) {
-        const matched = activeMap.get(id);
-        if (!matched) {
-          await this.logUnanswered(
-            input.message,
-            language,
-            "invalid_cited_id",
-            now,
-          );
-          return this.buildUndocumentedResponse(language);
-        }
-        validSources.push(this.toSource(matched));
+      const ids =
+        decision.confidence === "medium"
+          ? decision.entryIds.slice(0, 1)
+          : decision.entryIds;
+      const selected = ids.map((id) => activeMap.get(id));
+      if (selected.some((entry) => !entry)) {
+        await this.logUnanswered(
+          input.message,
+          language,
+          "invalid_cited_id",
+          now,
+        );
+        return this.buildNoAnswerResponse(language);
       }
+      const entries = selected as KnowledgeEntry[];
+      if (decision.confidence === "medium")
+        await this.logUnanswered(
+          input.message,
+          language,
+          "low_confidence",
+          now,
+        );
 
       return {
         status: "answered",
         language,
-        answer: decision.answer.trim(),
-        usedEntryIds: validSources.map((s) => s.id),
-        sources: validSources,
+        answer: entries
+          .map((entry) => this.pickEntryAnswer(entry, language).text)
+          .join("\n\n"),
+        usedEntryIds: entries.map((entry) => entry.id),
+        sources: entries.map((entry) => this.toSource(entry)),
         usedLlm: true,
+        ...(decision.confidence === "medium" ? { lowConfidence: true } : {}),
       };
     } catch {
       // 5b. Si Gemini falla o tarda demasiado, responder desde el JSON local
@@ -250,9 +306,9 @@ export class AnswerQuestionUseCase {
     };
   }
 
-  private buildUndocumentedResponse(language: Language): ChatResponse {
+  private buildNoAnswerResponse(language: Language): ChatResponse {
     return {
-      status: "undocumented",
+      status: "no_answer",
       language,
       answer:
         language === "en"
@@ -292,7 +348,11 @@ export class AnswerQuestionUseCase {
   private async logUnanswered(
     rawMessage: string,
     language: Language,
-    reason: "llm_unanswerable" | "invalid_cited_id" | "no_local_fallback",
+    reason:
+      | "llm_unanswerable"
+      | "invalid_cited_id"
+      | "no_local_fallback"
+      | "low_confidence",
     now: Date,
   ): Promise<void> {
     const sanitizedQuestion = this.piiSanitizer.sanitize(rawMessage);

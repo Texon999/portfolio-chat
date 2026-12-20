@@ -1,15 +1,16 @@
 import type { LlmDecision } from "../../domain/model/ChatModels";
-import type {
-  KnowledgeEntry,
-  Language,
-  UnworkedTopics,
-} from "../../domain/model/KnowledgeEntry";
+import type { Language } from "../../domain/model/KnowledgeEntry";
+
+export interface LlmCandidate {
+  id: string;
+  questions: string[];
+  aliases: string[];
+}
 
 export interface LlmQuery {
   question: string;
   language: Language;
-  entries: KnowledgeEntry[];
-  unworkedTopics: UnworkedTopics;
+  entries: LlmCandidate[];
 }
 
 export interface LlmPort {
