@@ -14,6 +14,38 @@ ALLOWED_ORIGIN = "http://localhost:5173"
 [[d1_databases]]
 binding = "DB"
 database_name = "portfolio-chat-db"
-# Replace with the D1 database UUID created for this deployment.
+# Local development placeholder; CD uses the environment-specific bindings below.
 database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[env.staging]
+name = "portfolio-chat-api-staging"
+
+[env.staging.vars]
+RATE_LIMIT_PER_MINUTE = "20"
+GLOBAL_DAILY_LIMIT = "250"
+ALLOWED_ORIGIN = "https://portfolio-chat-web-staging.pages.dev"
+TURNSTILE_ENABLED = "false"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "portfolio-chat-db-staging"
+# Injected by CD from the STAGING_D1_DATABASE_ID GitHub variable; keep this placeholder in Git.
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[env.production]
+name = "portfolio-chat-api"
+
+[env.production.vars]
+RATE_LIMIT_PER_MINUTE = "20"
+GLOBAL_DAILY_LIMIT = "250"
+ALLOWED_ORIGIN = "https://portfolio-chat-web.pages.dev"
+TURNSTILE_ENABLED = "false"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "portfolio-chat-db"
+# Injected by CD from the PRODUCTION_D1_DATABASE_ID GitHub variable; keep this placeholder in Git.
+database_id = "00000000-0000-0000-0000-000000000002"
 migrations_dir = "migrations"

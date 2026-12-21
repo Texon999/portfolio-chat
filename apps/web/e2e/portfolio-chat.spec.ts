@@ -37,6 +37,7 @@ test.describe("Portfolio Chat E2E (con API simulada, 0 gasto de cuota)", () => {
     await page.route("**/api/chat/chip", async (route) => {
       await route.fulfill({
         json: {
+          requestId: "10000000-0000-4000-8000-000000000001",
           status: "chip_direct",
           language: "es",
           answer: "Trabajo con Express, Fastify y Spring Boot.",
@@ -52,6 +53,7 @@ test.describe("Portfolio Chat E2E (con API simulada, 0 gasto de cuota)", () => {
     await page.route("**/api/chat", async (route) => {
       await route.fulfill({
         json: {
+          requestId: "10000000-0000-4000-8000-000000000002",
           status: "degraded",
           language: "es",
           answer: "Respuesta desde respaldo local.",

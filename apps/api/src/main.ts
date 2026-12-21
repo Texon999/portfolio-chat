@@ -8,6 +8,7 @@ import { AnswerQuestionUseCase } from "./application/use-cases/AnswerQuestionUse
 import { z } from "zod";
 import { AdminAuthService } from "./adapters/out/admin/AdminAuthService";
 import { D1AdminAdapter } from "./adapters/out/admin/D1AdminAdapter";
+import { D1ChatEventAdapter } from "./adapters/out/d1-events/D1ChatEventAdapter";
 
 const EnvSchema = z
   .object({
@@ -60,7 +61,7 @@ export interface WorkerEnv {
   JWT_SECRET?: string;
 }
 
-function buildAppForEnv(env: WorkerEnv) {
+function buildAppForEnv(env: WorkerEnv, ctx?: ExecutionContext) {
   const config = EnvSchema.parse(env);
   const knowledgeAdapter = new D1KnowledgeAdapter(config.DB);
   const rateLimit = new D1RateLimitAdapter({
@@ -108,11 +109,17 @@ function buildAppForEnv(env: WorkerEnv) {
       perMinuteLimit: 5,
       globalDailyLimit: 250,
     }),
+    events: new D1ChatEventAdapter(config.DB),
+    defer: ctx ? (promise) => ctx.waitUntil(promise) : undefined,
   });
 }
 
 export default {
-  fetch(request: Request, env: WorkerEnv): Response | Promise<Response> {
-    return buildAppForEnv(env).fetch(request);
+  fetch(
+    request: Request,
+    env: WorkerEnv,
+    ctx: ExecutionContext,
+  ): Response | Promise<Response> {
+    return buildAppForEnv(env, ctx).fetch(request);
   },
 };

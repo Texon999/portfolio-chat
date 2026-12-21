@@ -6,7 +6,9 @@ interface ChatPanelProps {
   language: Language;
   isSending: boolean;
   error: string | null;
+  cooldownSeconds: number;
   onSend: (message: string) => void;
+  onFeedback: (requestId: string, helpful: boolean) => void;
 }
 
 const STATUS_LABELS: Record<ChatStatus, { es: string; en: string }> = {
@@ -14,7 +16,7 @@ const STATUS_LABELS: Record<ChatStatus, { es: string; en: string }> = {
   answered: { es: "Respaldado en base", en: "Grounded in knowledge base" },
   degraded: { es: "Modo respaldo", en: "Fallback mode" },
   expired: { es: "Dato por actualizar", en: "Needs update" },
-  undocumented: { es: "Aún no documentado", en: "Not documented yet" },
+  no_answer: { es: "Aún no documentado", en: "Not documented yet" },
   filtered: { es: "Mensaje del sistema", en: "System notice" },
 };
 
@@ -23,7 +25,9 @@ export function ChatPanel({
   language,
   isSending,
   error,
+  cooldownSeconds,
   onSend,
+  onFeedback,
 }: ChatPanelProps) {
   const [draft, setDraft] = useState("");
 
@@ -67,6 +71,13 @@ export function ChatPanel({
             {msg.note && (
               <p className="mt-1 text-xs text-amber-700">{msg.note}</p>
             )}
+            {msg.lowConfidence && (
+              <p className="mt-1 text-xs font-medium text-amber-700">
+                {language === "en"
+                  ? "Lower confidence; queued for review"
+                  : "Confianza media; se envió a revisión"}
+              </p>
+            )}
             {msg.sources && msg.sources.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {msg.sources.map((src) => (
@@ -88,6 +99,31 @@ export function ChatPanel({
                     )}
                   </span>
                 ))}
+              </div>
+            )}
+            {msg.status === "no_answer" && (
+              <p className="mt-1 text-xs text-slate-600">
+                {language === "en"
+                  ? "Your question was saved for review."
+                  : "Tu pregunta quedó registrada para revisión."}
+              </p>
+            )}
+            {msg.role === "assistant" && msg.requestId && (
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => onFeedback(msg.requestId!, true)}
+                  className="text-xs underline"
+                >
+                  {language === "en" ? "Helpful" : "Útil"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onFeedback(msg.requestId!, false)}
+                  className="text-xs underline"
+                >
+                  {language === "en" ? "Not helpful" : "No útil"}
+                </button>
               </div>
             )}
           </article>
@@ -115,7 +151,7 @@ export function ChatPanel({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={500}
-            disabled={isSending}
+            disabled={isSending || cooldownSeconds > 0}
             placeholder={
               language === "en"
                 ? "Ask about my backend stack, practices, or availability..."
@@ -125,7 +161,9 @@ export function ChatPanel({
           />
           <button
             type="submit"
-            disabled={isSending || draft.trim().length === 0}
+            disabled={
+              isSending || cooldownSeconds > 0 || draft.trim().length === 0
+            }
             className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             {language === "en" ? "Send" : "Enviar"}
