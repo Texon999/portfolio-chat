@@ -111,6 +111,16 @@ export function createHttpApp(
 
   app.onError((error, c) => {
     const limited = error.message === "RATE_LIMITED";
+    if (!limited) {
+      console.error(
+        JSON.stringify({
+          event: "request_failed",
+          requestId: c.get("requestId"),
+          name: error instanceof Error ? error.name : "UnknownError",
+          message: error instanceof Error ? error.message : "Unknown error",
+        }),
+      );
+    }
     if (limited) c.header("Retry-After", "60");
     return c.json(
       {

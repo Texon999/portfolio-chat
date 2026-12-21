@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import devBundle from "../../seeds/development/knowledge.json";
 import { createHttpApp } from "../../src/adapters/in/http/routes";
 import { ChatResponseSchema } from "../../src/adapters/in/http/schemas";
@@ -96,6 +96,65 @@ describe("HTTP API + OpenAPI/Swagger", () => {
       body: JSON.stringify({ entryId: "no-existe" }),
     });
     expect(missingChip.status).toBe(404);
+  });
+
+  it("registra errores internos con requestId, nombre y mensaje", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    try {
+      const brokenApp = createHttpApp({
+        useCase: new AnswerQuestionUseCase({
+          knowledge: {
+            async getProfile() {
+              throw new Error("profile missing");
+            },
+            async getAllEntries() {
+              return [];
+            },
+            async getEntryById() {
+              return null;
+            },
+            async getChips() {
+              return [];
+            },
+            async getUnworkedTopics() {
+              return { updatedAt: "1970-01-01", topics: [] };
+            },
+            async getKbVersion() {
+              return 1;
+            },
+          },
+          llm: {
+            async answer() {
+              throw new Error("not used");
+            },
+          },
+          rateLimit: new AllowAllRateLimitAdapter(),
+          unansweredLog: new NoopUnansweredLogAdapter(),
+        }),
+      });
+
+      const response = await brokenApp.request("/api/ready");
+      expect(response.status).toBe(500);
+      const body = (await response.json()) as {
+        error: { code: string };
+        requestId: string;
+      };
+      expect(body.error.code).toBe("INTERNAL");
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      const logged = JSON.parse(
+        String(consoleError.mock.calls[0]?.[0]),
+      ) as Record<string, string>;
+      expect(logged).toEqual({
+        event: "request_failed",
+        requestId: body.requestId,
+        name: "Error",
+        message: "profile missing",
+      });
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("responde 200 y cumple ChatResponseSchema en POST /api/chat y /api/chat/chip", async () => {
