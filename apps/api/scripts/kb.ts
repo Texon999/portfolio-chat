@@ -26,6 +26,8 @@ interface Options {
   preserveStatus: boolean;
   input?: string;
   output?: string;
+  config?: string;
+  env?: string;
 }
 
 function optionsFrom(args: string[]): Options {
@@ -46,6 +48,10 @@ function optionsFrom(args: string[]): Options {
       options.input = requiredValue(args, ++index, value);
     else if (value === "--output")
       options.output = requiredValue(args, ++index, value);
+    else if (value === "--config")
+      options.config = requiredValue(args, ++index, value);
+    else if (value === "--env")
+      options.env = requiredValue(args, ++index, value);
     else throw new Error(`Unknown option: ${value}`);
   }
   return options;
@@ -72,7 +78,8 @@ function runWrangler(options: Options, sql: string): string {
       "execute",
       options.database,
       "--config",
-      join(root, "wrangler.toml"),
+      options.config ? resolve(options.config) : join(root, "wrangler.toml"),
+      ...(options.env ? ["--env", options.env] : []),
       options.remote ? "--remote" : "--local",
       "--json",
       "--file",

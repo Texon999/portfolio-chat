@@ -18,6 +18,13 @@ coverage/
 playwright-report/
 test-results/
 
+# Personal portfolio content and local backups
+contenido/portafolio.md
+contenido/backups/
+backups/
+kb-export*.json
+kb-backup*.json
+
 # OS & editor
 .DS_Store
 Thumbs.db

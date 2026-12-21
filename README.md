@@ -58,6 +58,15 @@ npm run kb:import -- --input ./kb-export.json --preserve-status
 
 Para una base remota, añade `--remote` y `--database <nombre>`. El import deja las entradas en borrador; `--publish` publica el contenido validado en la base elegida. Ver [respaldos D1](docs/d1-backup.md).
 
+Desde la raíz, para escribir contenido en un archivo de texto simple y hacer un upsert sin borrar el resto:
+
+```sh
+npm run kb:import-md -- --dry-run
+npm run kb:import-md -- --input contenido/portafolio.md --local --database portfolio-chat-db
+```
+
+La plantilla está en `contenido/portafolio.example.md`. El archivo personal `contenido/portafolio.md` y los respaldos quedan fuera de Git. Ver [importar contenido desde Markdown](docs/kb-import-md.md).
+
 ## API
 
 La especificación actual se sirve en `GET /openapi.json` y la documentación interactiva en `GET /docs`. Rutas públicas implementadas: `GET /api/health`, `GET /api/profile`, `GET /api/chips`, `POST /api/chat/chip` y `POST /api/chat`.
