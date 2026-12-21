@@ -27,6 +27,9 @@ GLOBAL_DAILY_LIMIT = "250"
 ALLOWED_ORIGIN = "https://portfolio-chat-web-staging.pages.dev"
 TURNSTILE_ENABLED = "false"
 
+[env.staging.observability]
+enabled = true
+
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "portfolio-chat-db-staging"
