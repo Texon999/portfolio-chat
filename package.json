@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspace @portfolio-chat/api",
+    "kb:import-md": "tsx apps/api/scripts/kb-import-md.ts",
     "build": "npm run build --workspace @portfolio-chat/web",
     "check:boundaries": "npm run check:boundaries --workspace @portfolio-chat/api",
     "openapi:generate": "npm run openapi:export --workspace @portfolio-chat/api && openapi-typescript docs/openapi.json -o apps/web/src/types/generated-api.ts"

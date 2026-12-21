@@ -12,6 +12,7 @@
     "check:boundaries": "depcruise --config ../../.dependency-cruiser.cjs \"src/**/*.ts\"",
     "db:migrate:local": "wrangler d1 migrations apply portfolio-chat-db --local --config wrangler.toml --force",
     "kb:import": "tsx scripts/kb.ts import",
+    "kb:import-md": "tsx scripts/kb-import-md.ts",
     "kb:export": "tsx scripts/kb.ts export",
     "admin:hash-password": "tsx scripts/admin-hash-password.ts",
     "eval": "tsx scripts/eval-routing.ts",
