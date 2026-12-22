@@ -7,6 +7,7 @@ import { GeminiLlmAdapter } from "./adapters/out/gemini/GeminiLlmAdapter";
 import { DisabledLlmAdapter } from "./adapters/out/none/DisabledLlmAdapter";
 import {
   DEFAULT_WORKERS_AI_MODEL,
+  DEFAULT_WORKERS_AI_TIMEOUT_MS,
   WorkersAiLlmAdapter,
 } from "./adapters/out/workers-ai/WorkersAiLlmAdapter";
 import type { LlmPort } from "./application/ports/LlmPort";
@@ -22,6 +23,10 @@ const EnvSchema = z
     GEMINI_API_KEY: z.string().min(1).optional(),
     GEMINI_MODEL: z.string().min(1).optional(),
     WORKERS_AI_MODEL: z.string().min(1).default(DEFAULT_WORKERS_AI_MODEL),
+    WORKERS_AI_TIMEOUT_MS: z
+      .string()
+      .regex(/^[1-9]\d*$/)
+      .default(String(DEFAULT_WORKERS_AI_TIMEOUT_MS)),
     AI: z.custom<Ai>((value) => value !== undefined).optional(),
     IP_HASH_SALT: z.string().min(32),
     DB: z.custom<D1Database>((value) => value !== undefined),
@@ -84,6 +89,7 @@ export interface WorkerEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   WORKERS_AI_MODEL?: string;
+  WORKERS_AI_TIMEOUT_MS?: string;
   AI?: Ai;
   IP_HASH_SALT?: string;
   RATE_LIMIT_PER_MINUTE?: string;
@@ -115,6 +121,7 @@ function buildAppForEnv(env: WorkerEnv, ctx?: ExecutionContext) {
       ? new WorkersAiLlmAdapter({
           ai: config.AI as Ai,
           model: config.WORKERS_AI_MODEL,
+          timeoutMs: Number(config.WORKERS_AI_TIMEOUT_MS),
         })
       : config.ROUTER_PROVIDER === "none"
         ? new DisabledLlmAdapter()

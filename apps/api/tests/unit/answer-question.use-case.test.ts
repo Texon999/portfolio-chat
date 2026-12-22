@@ -117,13 +117,47 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
   it("acepta respuesta válida del LLM con usedEntryIds existentes", async () => {
     const { useCase, getLlmCalls } = makeFixture();
     const res = await useCase.answerQuestion({
-      message: "¿Qué backend manejas?",
+      message: "¿Has usado Kafka?",
     });
 
     expect(res.status).toBe("answered");
     expect(res.usedLlm).toBe(true);
     expect(res.usedEntryIds).toEqual(["stack-backend"]);
     expect(getLlmCalls()).toBe(1);
+  });
+
+  it("responde localmente y omite el LLM cuando hay coincidencia clara", async () => {
+    const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const { useCase, getLlmCalls } = makeFixture();
+      const question = "¿Qué backend manejas?";
+      const res = await useCase.answerQuestion({
+        message: question,
+        requestId: "request-local-skip",
+      });
+
+      expect(res.status).toBe("answered");
+      expect(res.usedLlm).toBe(false);
+      expect(res.usedEntryIds).toEqual(["stack-backend"]);
+      expect(res.answer).toContain("Express");
+      expect(getLlmCalls()).toBe(0);
+      expect(consoleInfo).toHaveBeenCalledTimes(1);
+      const logged = JSON.parse(
+        String(consoleInfo.mock.calls[0]?.[0]),
+      ) as Record<string, unknown>;
+      expect(logged).toEqual({
+        event: "local_match_skip_llm",
+        requestId: "request-local-skip",
+        provider: "workers-ai",
+        language: "es",
+        entryId: "stack-backend",
+        score: 14,
+        margin: 14,
+      });
+      expect(JSON.stringify(logged)).not.toContain(question);
+    } finally {
+      consoleInfo.mockRestore();
+    }
   });
 
   it("rechaza si el LLM cita un ID inexistente y guarda la pregunta sin PII", async () => {
@@ -156,7 +190,7 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
       },
     });
     const result = await useCase.answerQuestion({
-      message: "¿Qué backend manejas?",
+      message: "¿Has usado Kafka?",
     });
     expect(result.status).toBe("answered");
     expect(result.lowConfidence).toBe(true);
@@ -192,18 +226,36 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
     expect(getLlmCalls()).toBe(0);
   });
 
-  it("entra en modo degradado (5b) cuando el LLM falla o agota timeout", async () => {
+  it("responde no_answer si no hay coincidencia local clara en modo degradado", async () => {
+    const { useCase, logged, getLlmCalls } = makeFixture({
+      rateAllowed: false,
+    });
+    const res = await useCase.answerQuestion({
+      message: "¿Has trabajado con COBOL?",
+    });
+
+    expect(res.status).toBe("no_answer");
+    expect(res.usedLlm).toBe(false);
+    expect(res.usedEntryIds).toEqual([]);
+    expect(res.answer).toContain("no lo he documentado");
+    expect(logged[0]?.reason).toBe("no_local_fallback");
+    expect(getLlmCalls()).toBe(0);
+  });
+
+  it("responde no_answer cuando el LLM falla y no hay coincidencia local clara", async () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
     try {
-      const { useCase } = makeFixture({ llmThrows: true });
+      const { useCase, logged } = makeFixture({ llmThrows: true });
       const res = await useCase.answerQuestion({
-        message: "clean architecture buenas practicas",
+        message: "¿Has trabajado con COBOL?",
       });
 
-      expect(res.status).toBe("degraded");
-      expect(res.usedEntryIds).toEqual(["buenas-practicas-arquitectura"]);
+      expect(res.status).toBe("no_answer");
+      expect(res.usedEntryIds).toEqual([]);
+      expect(logged[0]?.reason).toBe("no_local_fallback");
+      expect(consoleError).toHaveBeenCalledTimes(1);
     } finally {
       consoleError.mockRestore();
     }
@@ -221,13 +273,13 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
           { status: 429 },
         ),
       });
-      const question = "¿Qué framework backend usas? contacto privado";
+      const question = "¿Has trabajado con COBOL? contacto privado";
       const res = await useCase.answerQuestion({
         message: question,
         requestId: "request-123",
       });
 
-      expect(res.status).toBe("degraded");
+      expect(res.status).toBe("no_answer");
       expect(consoleError).toHaveBeenCalledTimes(1);
       const logged = JSON.parse(
         String(consoleError.mock.calls[0]?.[0]),
@@ -259,8 +311,32 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
         requestId: "request-disabled",
       });
 
-      expect(res.status).toBe("degraded");
+      expect(res.status).toBe("answered");
+      expect(res.usedLlm).toBe(false);
       expect(res.usedEntryIds).toEqual(["stack-backend"]);
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("responde no_answer sin registrar error cuando el proveedor está desactivado y no hay coincidencia clara", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    try {
+      const { useCase, logged } = makeFixture({
+        llmOverride: new DisabledLlmAdapter(),
+      });
+      const res = await useCase.answerQuestion({
+        message: "¿Has trabajado con COBOL?",
+        requestId: "request-disabled-low",
+      });
+
+      expect(res.status).toBe("no_answer");
+      expect(res.usedLlm).toBe(false);
+      expect(res.usedEntryIds).toEqual([]);
+      expect(logged[0]?.reason).toBe("no_local_fallback");
       expect(consoleError).not.toHaveBeenCalled();
     } finally {
       consoleError.mockRestore();
@@ -280,13 +356,14 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
     const { useCase, getLlmCalls } = makeFixture({ routeCache });
 
     const first = await useCase.answerQuestion({
-      message: "¿Qué backend manejas?",
+      message: "¿Has usado Kafka?",
     });
     const second = await useCase.answerQuestion({
-      message: "¿Qué backend manejas?",
+      message: "¿Has usado Kafka?",
     });
 
     expect(first.status).toBe("answered");
+    expect(first.usedLlm).toBe(true);
     expect(second.status).toBe("answered");
     expect(second.usedEntryIds).toEqual(["stack-backend"]);
     expect(getLlmCalls()).toBe(1);

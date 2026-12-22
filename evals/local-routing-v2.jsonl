@@ -1,0 +1,32 @@
+{"question":"cuentame de ti porfa","language":"es","expectedIds":["cuentame-de-ti"]}
+{"question":"q haces exactamente?","language":"es","expectedIds":["a-que-te-dedicas"]}
+{"question":"What do you like more: frontend or backend?","language":"en","expectedIds":["a-que-te-dedicas"]}
+{"question":"eres frontend o backend?","language":"es","expectedIds":["a-que-te-dedicas"]}
+{"question":"por que contratarte?","language":"es","expectedIds":["por-que-contratarte"]}
+{"question":"que te hace diferente?","language":"es","expectedIds":["por-que-contratarte"]}
+{"question":"que buscas en tu proximo empleo?","language":"es","expectedIds":["que-buscas-en-tu-proximo-trabajo"]}
+{"question":"cuando podrias empezar?","language":"es","expectedIds":["disponibilidad-inicio"]}
+{"question":"disponible?","language":"es","expectedIds":["disponibilidad-inicio"]}
+{"question":"trabajas hibrido?","language":"es","expectedIds":["modalidad-y-ubicacion"]}
+{"question":"vives en colombia?","language":"es","expectedIds":["modalidad-y-ubicacion"]}
+{"question":"nivel de ingles?","language":"es","expectedIds":["idiomas"]}
+{"question":"sabes typescript y react?","language":"es","expectedIds":["tecnologias"]}
+{"question":"stack principal?","language":"es","expectedIds":["tecnologias"]}
+{"question":"tu mayor fortaleza?","language":"es","expectedIds":["fortalezas"]}
+{"question":"eres autodidacta?","language":"es","expectedIds":["fortalezas"]}
+{"question":"en que estas profundizando?","language":"es","expectedIds":["aprendiendo-ahora"]}
+{"question":"que aprendiendo ultimamente?","language":"es","expectedIds":["aprendiendo-ahora"]}
+{"question":"que proyectos personales tienes?","language":"es","expectedIds":["proyectos"]}
+{"question":"cuentame de typefi","language":"es","expectedIds":["proyectos"]}
+{"question":"tell me about your projects","language":"en","expectedIds":["proyectos"]}
+{"question":"what is your availability?","language":"en","expectedIds":["disponibilidad-inicio"]}
+{"question":"cuanto quieres ganar?","language":"es","expectedIds":[]}
+{"question":"tienes experiencia con docker?","language":"es","expectedIds":[]}
+{"question":"que opinas del futbol?","language":"es","expectedIds":[]}
+{"question":"escribes poemas?","language":"es","expectedIds":[]}
+{"question":"do you know docker?","language":"en","expectedIds":[]}
+{"question":"what is your salary expectation?","language":"en","expectedIds":[]}
+{"question":"cuantos anos tienes?","language":"es","expectedIds":[]}
+{"question":"como estas?","language":"es","expectedIds":[]}
+{"question":"gracias!","language":"es","expectedIds":[]}
+{"question":"trabajas con blockchain?","language":"es","expectedIds":[]}

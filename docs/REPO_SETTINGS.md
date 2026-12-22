@@ -34,7 +34,7 @@ Create `staging`, `production` and `routing-eval` GitHub Environments.
 - Create the D1 databases `portfolio-chat-db` (production) and `portfolio-chat-db-staging`; store the printed IDs in `PRODUCTION_D1_DATABASE_ID` and `STAGING_D1_DATABASE_ID` respectively. Do not commit the real IDs.
 - Create the Pages projects `portfolio-chat-web` and `portfolio-chat-web-staging`; set `CLOUDFLARE_PAGES_PROJECT` in each environment to the matching project name.
 - The Workers `portfolio-chat-api` and `portfolio-chat-api-staging` are created by CD.
-- `wrangler.toml` configures `staging` with `ROUTER_PROVIDER = "workers-ai"`, `WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash"` and the `[env.staging.ai]` binding `AI`; no additional runtime API key is needed for Workers AI. The default provider remains `gemini` so production keeps its current configuration until explicitly changed.
+- `wrangler.toml` configures `staging` with `ROUTER_PROVIDER = "workers-ai"`, `WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash"`, `WORKERS_AI_TIMEOUT_MS = "4000"` and the `[env.staging.ai]` binding `AI`; no additional runtime API key is needed for Workers AI. The default provider remains `gemini` so production keeps its current configuration until explicitly changed.
 - Update `ALLOWED_ORIGIN` in `wrangler.toml` to the Pages origin for each environment; use a comma-separated list if needed.
 - Configure Worker secrets per environment:
   - `GEMINI_API_KEY` (only when `ROUTER_PROVIDER=gemini`)
@@ -45,7 +45,7 @@ Create `staging`, `production` and `routing-eval` GitHub Environments.
   - `JWT_SECRET`
   - optionally `TURNSTILE_SECRET_KEY`
 
-  `ROUTER_PROVIDER`, `WORKERS_AI_MODEL`, `RATE_LIMIT_PER_MINUTE`, `IP_DAILY_LIMIT` and `GLOBAL_DAILY_LIMIT` are non-secret Worker variables. Staging and development default to `IP_DAILY_LIMIT = "30"`.
+  `ROUTER_PROVIDER`, `WORKERS_AI_MODEL`, `WORKERS_AI_TIMEOUT_MS`, `RATE_LIMIT_PER_MINUTE`, `IP_DAILY_LIMIT` and `GLOBAL_DAILY_LIMIT` are non-secret Worker variables. Staging and development default to `IP_DAILY_LIMIT = "30"`.
 
   Example: `npx wrangler secret put GEMINI_API_KEY --env production --config apps/api/wrangler.toml`. Repeat for each environment that still uses Gemini.
 

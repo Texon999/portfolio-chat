@@ -71,6 +71,7 @@ describe("WorkersAiLlmAdapter", () => {
     expect(inputs).toMatchObject({
       max_completion_tokens: 160,
       temperature: 0,
+      reasoning_effort: null,
       chat_template_kwargs: { enable_thinking: false },
       response_format: {
         type: "json_schema",

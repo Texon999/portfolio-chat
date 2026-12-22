@@ -7,6 +7,7 @@ import {
 } from "../../../application/ports/LlmPort";
 
 export const DEFAULT_WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash";
+export const DEFAULT_WORKERS_AI_TIMEOUT_MS = 8000;
 
 const DecisionSchema = z
   .object({
@@ -127,7 +128,7 @@ export class WorkersAiLlmAdapter implements LlmPort {
 
   constructor(private readonly config: WorkersAiAdapterConfig) {
     this.model = config.model ?? DEFAULT_WORKERS_AI_MODEL;
-    this.timeoutMs = config.timeoutMs ?? 8000;
+    this.timeoutMs = config.timeoutMs ?? DEFAULT_WORKERS_AI_TIMEOUT_MS;
   }
 
   async answer(query: LlmQuery): Promise<LlmDecision> {
@@ -189,6 +190,7 @@ export class WorkersAiLlmAdapter implements LlmPort {
       },
       max_completion_tokens: 160,
       temperature: 0,
+      reasoning_effort: null,
       chat_template_kwargs: { enable_thinking: false },
     };
 
