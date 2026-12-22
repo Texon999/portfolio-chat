@@ -41,7 +41,10 @@ const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
 );
-const casesPath = path.join(root, "evals/local-routing-v2.jsonl");
+const args = process.argv.slice(2);
+const casesFile =
+  args.find((arg) => !arg.startsWith("--")) ?? "evals/local-routing-v2.jsonl";
+const casesPath = path.resolve(root, casesFile);
 const markdownPath = path.join(root, "contenido/portafolio.md");
 
 const cases = readFileSync(casesPath, "utf8")
