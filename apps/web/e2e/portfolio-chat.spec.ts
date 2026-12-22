@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Portfolio Chat E2E (con API simulada, 0 gasto de cuota)", () => {
+test.describe("Portafolio interactivo (@portfolio-chat/web)", () => {
   test.beforeEach(async ({ page }) => {
     await page.route("**/api/profile", async (route) => {
       await route.fulfill({
-        json: {
-          fullName: "Perfil de Prueba",
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          fullName: "Juan David Zambrano Becerra",
           role: "Desarrollador Full Stack",
           location: "",
           workMode: "Remoto",
@@ -17,75 +19,142 @@ test.describe("Portfolio Chat E2E (con API simulada, 0 gasto de cuota)", () => {
           },
           links: { github: "", linkedin: "", cv: "", repository: "" },
           updatedAt: "2026-12-18",
-        },
+        }),
       });
     });
 
     await page.route("**/api/chips", async (route) => {
       await route.fulfill({
-        json: {
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
           chips: [
             {
-              entryId: "stack-backend",
-              label: { es: "Stack backend", en: "Backend stack" },
+              entryId: "about",
+              label: {
+                es: "¿Quién es Juan David?",
+                en: "Who is Juan David?",
+              },
+            },
+            {
+              entryId: "stack",
+              label: {
+                es: "¿Cuál es su stack?",
+                en: "What is his stack?",
+              },
             },
           ],
-        },
-      });
-    });
-
-    await page.route("**/api/chat/chip", async (route) => {
-      await route.fulfill({
-        json: {
-          requestId: "10000000-0000-4000-8000-000000000001",
-          status: "chip_direct",
-          language: "es",
-          answer: "Trabajo con Express, Fastify y Spring Boot.",
-          usedEntryIds: ["stack-backend"],
-          sources: [
-            { id: "stack-backend", level: "dominio", updatedAt: "2026-12-18" },
-          ],
-          usedLlm: false,
-        },
-      });
-    });
-
-    await page.route("**/api/chat", async (route) => {
-      await route.fulfill({
-        json: {
-          requestId: "10000000-0000-4000-8000-000000000002",
-          status: "degraded",
-          language: "es",
-          answer: "Respuesta desde respaldo local.",
-          usedEntryIds: ["stack-backend"],
-          sources: [
-            { id: "stack-backend", level: "dominio", updatedAt: "2026-12-18" },
-          ],
-          usedLlm: false,
-          note: "Límite temporal alcanzado.",
-        },
+        }),
       });
     });
   });
 
-  test("muestra cabecera, aviso de privacidad, chip directo y modo respaldo", async ({
+  test("renderiza cabecera, chips y modal Cómo funciona en español", async ({
     page,
   }) => {
     await page.goto("/");
 
     await expect(
-      page.getByText("Disponible desde el 29 de enero de 2027"),
+      page.getByRole("heading", { name: "Juan David Zambrano Becerra" }),
     ).toBeVisible();
-    await expect(page.getByText(/no envíes datos privados/i)).toBeVisible();
-
-    await page.getByRole("button", { name: "Stack backend" }).click();
     await expect(
-      page.getByText("Trabajo con Express, Fastify y Spring Boot."),
+      page.getByRole("button", { name: "¿Quién es Juan David?" }),
     ).toBeVisible();
-    await expect(page.getByText("Respuesta directa (JSON)")).toBeVisible();
 
-    await page.getByRole("textbox").fill("¿Qué tecnologías usas?");
-    await page.getByRole("button", { name: "Enviar" }).click();
-    await expect(page.getByText("Modo respaldo")).toBeVisible();
+    await page.getByRole("button", { name: "Cómo funciona este chat" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
+
+  test("envía pregunta sugerida (POST /api/chat/chip) y permite feedback", async ({
+    page,
+  }) => {
+    await page.route("**/api/chat/chip", async (route) => {
+      const payload = route.request().postDataJSON();
+      expect(payload).toEqual({ entryId: "about", language: "es" });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          requestId: "10000000-0000-4000-8000-000000000001",
+          status: "chip_direct",
+          language: "es",
+          answer: "Juan David Zambrano Becerra es Desarrollador Full Stack.",
+          usedEntryIds: ["about"],
+          sources: [],
+          usedLlm: false,
+        }),
+      });
+    });
+
+    await page.route("**/api/chat/feedback", async (route) => {
+      const payload = route.request().postDataJSON();
+      expect(payload).toEqual({
+        requestId: "10000000-0000-4000-8000-000000000001",
+        helpful: true,
+      });
+      await route.fulfill({ status: 204 });
+    });
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "¿Quién es Juan David?" }).click();
+
+    await expect(
+      page.getByText(
+        "Juan David Zambrano Becerra es Desarrollador Full Stack.",
+      ),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Marcar respuesta como útil" })
+      .click();
+    await expect(page.getByText("Gracias por tu valoración")).toBeVisible();
+  });
+
+  test("registra automáticamente preguntas con estado no_answer en /api/chat/unanswered", async ({
+    page,
+  }) => {
+    let unansweredBody: Record<string, unknown> | null = null;
+
+    await page.route("**/api/chat", async (route) => {
+      const payload = route.request().postDataJSON();
+      expect(payload.language).toBe("es");
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          requestId: "10000000-0000-4000-8000-000000000002",
+          status: "no_answer",
+          language: "es",
+          answer: "No se encontró información verificada.",
+          usedEntryIds: [],
+          sources: [],
+          usedLlm: false,
+        }),
+      });
+    });
+
+    await page.route("**/api/chat/unanswered", async (route) => {
+      unansweredBody = route.request().postDataJSON();
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: "{}",
+      });
+    });
+
+    await page.goto("/");
+    const input = page.locator("#portfolio-chat-input");
+    await input.fill("¿Tiene certificaciones en Kubernetes?");
+    await page.getByRole("button", { name: "Enviar mensaje" }).click();
+
+    await expect(
+      page.getByText("Pregunta registrada para revisión."),
+    ).toBeVisible();
+    expect(unansweredBody).toMatchObject({
+      question: "¿Tiene certificaciones en Kubernetes?",
+      requestId: "10000000-0000-4000-8000-000000000002",
+      language: "es",
+    });
   });
 });

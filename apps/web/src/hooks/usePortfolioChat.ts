@@ -1,153 +1,301 @@
-import { useEffect, useState } from "react";
-import { ApiError, chatApi } from "../services/chatApi";
-import type {
-  ChatMessage,
-  Language,
-  ProfileResponse,
-  SuggestedChip,
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { chatApi } from "../services/chatApi";
+import {
+  MAX_CHARS,
+  type ChatMessage,
+  type PortfolioProfileDto,
+  type RetryPayload,
+  type SimulationMode,
+  type SuggestedChipDto,
+  type UiMessageStatus,
 } from "../types/api";
 
-export function usePortfolioChat(initialLanguage: Language = "es") {
-  const [language, setLanguage] = useState<Language>(initialLanguage);
-  const [profile, setProfile] = useState<ProfileResponse | null>(null);
-  const [chips, setChips] = useState<SuggestedChip[]>([]);
+function makeLocalId(prefix: string): string {
+  return `${prefix}_${Math.random().toString(36).slice(2, 9)}_${Date.now().toString(36)}`;
+}
+
+interface UsePortfolioChatOptions {
+  onStatusChange?: (status: UiMessageStatus) => void;
+  onPositiveFeedback?: () => void;
+}
+
+export function usePortfolioChat(options: UsePortfolioChatOptions = {}) {
+  const [profile, setProfile] = useState<PortfolioProfileDto | null>(null);
+  const [chips, setChips] = useState<SuggestedChipDto[]>([]);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [simulationMode, setSimulationMode] = useState<SimulationMode>("auto");
 
+  const onStatusChangeRef = useRef(options.onStatusChange);
+  const onPositiveFeedbackRef = useRef(options.onPositiveFeedback);
+  onStatusChangeRef.current = options.onStatusChange;
+  onPositiveFeedbackRef.current = options.onPositiveFeedback;
+
+  // Carga inicial de perfil y preguntas sugeridas desde la API
   useEffect(() => {
-    if (cooldownSeconds <= 0) return;
-    const timer = window.setTimeout(
-      () => setCooldownSeconds((seconds) => Math.max(0, seconds - 1)),
-      1000,
-    );
-    return () => window.clearTimeout(timer);
-  }, [cooldownSeconds]);
+    let cancelled = false;
 
-  function reportError(cause: unknown) {
-    if (cause instanceof ApiError && cause.status === 429) {
-      const seconds = Math.max(1, cause.retryAfterSeconds ?? 60);
-      setCooldownSeconds(seconds);
-      setError(
-        language === "en"
-          ? `Please wait ${seconds}s before sending another question.`
-          : `Espera ${seconds}s antes de enviar otra pregunta.`,
-      );
-      return;
+    async function loadProfile() {
+      setProfileLoading(true);
+      setProfileError(null);
+
+      try {
+        const data = await chatApi.fetchProfile();
+        if (cancelled) return;
+        setProfile(data);
+        setChips(Array.isArray(data.suggestedChips) ? data.suggestedChips : []);
+      } catch (error) {
+        if (cancelled) return;
+        setProfileError(
+          error instanceof Error
+            ? error.message
+            : "No fue posible cargar las preguntas sugeridas.",
+        );
+        setChips([]);
+      } finally {
+        if (!cancelled) {
+          setProfileLoading(false);
+        }
+      }
     }
-    setError(
-      language === "en"
-        ? "Connection error. Please try again."
-        : "Error de conexión. Intenta de nuevo.",
-    );
-  }
 
-  useEffect(() => {
-    let active = true;
-
-    Promise.allSettled([chatApi.getProfile(), chatApi.getChips()]).then(
-      ([profileRes, chipsRes]) => {
-        if (!active) return;
-        if (profileRes.status === "fulfilled") setProfile(profileRes.value);
-        if (chipsRes.status === "fulfilled") setChips(chipsRes.value);
-      },
-    );
+    void loadProfile();
 
     return () => {
-      active = false;
+      cancelled = true;
     };
   }, []);
 
-  async function askChip(chip: SuggestedChip) {
-    if (isSending) return;
-    setError(null);
-    setIsSending(true);
+  const persistUnanswered = useCallback(
+    (msgId: string, question: string, requestId: string | null) => {
+      chatApi
+        .reportUnansweredQuestion(question, requestId)
+        .then(() => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === msgId ? { ...m, unansweredStatus: "saved" } : m,
+            ),
+          );
+        })
+        .catch(() => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === msgId ? { ...m, unansweredStatus: "error" } : m,
+            ),
+          );
+        });
+    },
+    [],
+  );
 
-    const userText = chip.label[language];
-    setMessages((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), role: "user", text: userText },
-    ]);
+  const sendMessage = useCallback(
+    async (customText?: string) => {
+      const text = (typeof customText === "string" ? customText : input).trim();
+      if (!text || isLoading || text.length > MAX_CHARS) return;
 
-    try {
-      const response = await chatApi.askChip(chip.entryId, language);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          text: response.answer,
-          status: response.status,
-          sources: response.sources,
-          note: response.note,
-          requestId: response.requestId,
-          lowConfidence: response.lowConfidence,
-        },
-      ]);
-    } catch (cause) {
-      reportError(cause);
-    } finally {
-      setIsSending(false);
-    }
-  }
+      const userMsg: ChatMessage = {
+        id: makeLocalId("u"),
+        role: "user",
+        content: text,
+      };
 
-  async function sendMessage(rawText: string) {
-    const message = rawText.trim();
-    if (!message || isSending || cooldownSeconds > 0) return;
-    setError(null);
-    setIsSending(true);
+      setMessages((prev) => [...prev, userMsg]);
+      if (typeof customText !== "string") setInput("");
+      setIsLoading(true);
 
-    setMessages((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), role: "user", text: message },
-    ]);
+      try {
+        const res = await chatApi.sendMessage(text, simulationMode);
+        const msgId = makeLocalId("a");
+        const isUnanswered = res.status === "no_answer";
 
-    try {
-      const response = await chatApi.sendMessage(message, language);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          text: response.answer,
-          status: response.status,
-          sources: response.sources,
-          note: response.note,
-          requestId: response.requestId,
-          lowConfidence: response.lowConfidence,
-        },
-      ]);
-    } catch (cause) {
-      reportError(cause);
-    } finally {
-      setIsSending(false);
-    }
-  }
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: msgId,
+            role: "assistant",
+            requestId: res.requestId,
+            status: res.status,
+            content: res.answer,
+            note: res.note ?? null,
+            lowConfidence: Boolean(res.lowConfidence),
+            unansweredStatus: isUnanswered ? "saving" : null,
+            feedback: null,
+            feedbackPending: false,
+            retryPayload: { type: "message", value: text },
+          },
+        ]);
 
-  async function sendFeedback(requestId: string, helpful: boolean) {
-    try {
-      await chatApi.sendFeedback(requestId, helpful);
-    } catch {
-      setError(
-        language === "en"
-          ? "Feedback could not be saved."
-          : "No se pudo guardar el feedback.",
+        onStatusChangeRef.current?.(res.status);
+
+        if (isUnanswered) {
+          persistUnanswered(msgId, text, res.requestId);
+        }
+      } catch (error) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeLocalId("err"),
+            role: "assistant",
+            requestId: null,
+            status: "network_error",
+            content: "No se pudo obtener respuesta en este momento.",
+            note:
+              error instanceof Error
+                ? error.message
+                : "Verifica la conexión con el servidor e inténtalo de nuevo.",
+            retryPayload: { type: "message", value: text },
+          },
+        ]);
+        onStatusChangeRef.current?.("network_error");
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [input, isLoading, persistUnanswered, simulationMode],
+  );
+
+  const selectChip = useCallback(
+    async (chip: SuggestedChipDto) => {
+      if (isLoading) return;
+
+      const userMsg: ChatMessage = {
+        id: makeLocalId("u"),
+        role: "user",
+        content: chip.label,
+      };
+
+      setMessages((prev) => [...prev, userMsg]);
+      setIsLoading(true);
+
+      try {
+        const res = await chatApi.sendChip(chip.entryId, simulationMode);
+        const msgId = makeLocalId("a");
+        const isUnanswered = res.status === "no_answer";
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: msgId,
+            role: "assistant",
+            requestId: res.requestId,
+            status: res.status,
+            content: res.answer,
+            note: res.note ?? null,
+            lowConfidence: Boolean(res.lowConfidence),
+            unansweredStatus: isUnanswered ? "saving" : null,
+            feedback: null,
+            feedbackPending: false,
+            retryPayload: { type: "chip", value: chip },
+          },
+        ]);
+
+        onStatusChangeRef.current?.(res.status);
+
+        if (isUnanswered) {
+          persistUnanswered(msgId, chip.label, res.requestId);
+        }
+      } catch (error) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeLocalId("err"),
+            role: "assistant",
+            requestId: null,
+            status: "network_error",
+            content: "No se pudo consultar esta pregunta sugerida.",
+            note:
+              error instanceof Error
+                ? error.message
+                : "Intenta nuevamente en unos segundos.",
+            retryPayload: { type: "chip", value: chip },
+          },
+        ]);
+        onStatusChangeRef.current?.("network_error");
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [isLoading, persistUnanswered, simulationMode],
+  );
+
+  const retry = useCallback(
+    (payload: RetryPayload) => {
+      if (isLoading) return;
+      if (payload.type === "chip") {
+        void selectChip(payload.value);
+      } else {
+        void sendMessage(payload.value);
+      }
+    },
+    [isLoading, selectChip, sendMessage],
+  );
+
+  const sendFeedback = useCallback(
+    async (msgId: string, requestId: string, helpful: boolean) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msgId ? { ...m, feedbackPending: true } : m)),
       );
+
+      try {
+        await chatApi.sendFeedback(requestId, helpful);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  feedback: helpful ? "up" : "down",
+                  feedbackPending: false,
+                }
+              : m,
+          ),
+        );
+        if (helpful) {
+          onPositiveFeedbackRef.current?.();
+        }
+      } catch {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId ? { ...m, feedbackPending: false } : m,
+          ),
+        );
+      }
+    },
+    [],
+  );
+
+  const resetChat = useCallback(() => {
+    setMessages([]);
+    setInput("");
+  }, []);
+
+  const latestAssistantId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === "assistant") return messages[i].id;
     }
-  }
+    return null;
+  }, [messages]);
 
   return {
-    language,
-    setLanguage,
     profile,
     chips,
+    profileLoading,
+    profileError,
     messages,
-    isSending,
-    error,
-    cooldownSeconds,
-    askChip,
+    input,
+    setInput,
+    isLoading,
+    hasMessages: messages.length > 0,
+    latestAssistantId,
+    simulationMode,
+    setSimulationMode,
     sendMessage,
+    selectChip,
+    retry,
     sendFeedback,
+    resetChat,
   };
 }
