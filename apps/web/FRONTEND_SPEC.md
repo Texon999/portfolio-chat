@@ -9,7 +9,7 @@ Este documento define **cómo debe construirse y comportarse `apps/web`** para q
    - Muestra: **nombre**, **rol**, **ubicación/modalidad**, badge de **disponibilidad vigente** (o mensaje alternativo si `availability.expired === true`) y enlaces directos: **GitHub**, **LinkedIn**, **CV** y **Repo**.
 2. **Fila de chips sugeridos (`SuggestedChips`):**
    - Alimentada por `GET /api/chips`.
-   - Al hacer clic llama a `POST /api/chat/chip` (**0 llamadas a Gemini**).
+   - Al hacer clic llama a `POST /api/chat/chip` (**0 llamadas al proveedor de routing**).
    - Evita la fricción del chat en blanco y garantiza las respuestas más frecuentes.
 3. **Área de chat (`ChatPanel`):**
    - Lista de mensajes con `aria-live="polite"`.
@@ -51,4 +51,4 @@ Este documento define **cómo debe construirse y comportarse `apps/web`** para q
 
 - **Fuente única de tipos:** `src/types/api.ts` (sincronizado con `apps/api/src/adapters/in/http/schemas.ts`).
 - **Única puerta de red:** `src/services/chatApi.ts` usando `import.meta.env.VITE_API_BASE_URL`.
-- **Prohibido:** poner API keys de Gemini en el frontend o inventar respuestas cuando falle el backend.
+- **Prohibido:** poner API keys de proveedores LLM en el frontend o inventar respuestas cuando falle el backend.

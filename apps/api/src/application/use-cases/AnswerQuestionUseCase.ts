@@ -9,7 +9,11 @@ import { PiiSanitizerPolicy } from "../../domain/policies/PiiSanitizerPolicy";
 import { ValidityPolicy } from "../../domain/policies/ValidityPolicy";
 import { LocalKnowledgeMatcher } from "../../domain/services/LocalKnowledgeMatcher";
 import type { KnowledgePort } from "../ports/KnowledgePort";
-import type { LlmPort } from "../ports/LlmPort";
+import {
+  LlmDisabledError,
+  LlmProviderError,
+  type LlmPort,
+} from "../ports/LlmPort";
 import type { RateLimitPort } from "../ports/RateLimitPort";
 import type { RouteCachePort } from "../ports/RouteCachePort";
 import type { UnansweredLogPort } from "../ports/UnansweredLogPort";
@@ -27,6 +31,7 @@ export interface AskQuestionInput {
   message: string;
   language?: Language;
   ipAddress?: string;
+  requestId?: string;
 }
 
 export class AnswerQuestionUseCase {
@@ -130,7 +135,7 @@ export class AnswerQuestionUseCase {
       );
     }
 
-    // 3. Llamada única a Gemini con la base vigente (las entradas vencidas no se envían como actuales)
+    // 3. Llamada única al proveedor de routing con la base vigente (las entradas vencidas no se envían como actuales)
     const allEntries = await this.deps.knowledge.getAllEntries();
     const activeEntries = allEntries.filter(
       (entry) => !this.validityPolicy.isExpired(entry.validUntil, now),
@@ -138,16 +143,23 @@ export class AnswerQuestionUseCase {
     const activeMap = new Map(activeEntries.map((entry) => [entry.id, entry]));
 
     try {
-      const shortlist = this.localMatcher
-        .findTopMatches(input.message, activeEntries, 12)
-        .map(({ entry }) => ({
-          id: entry.id,
-          questions: [
-            entry.question.es,
-            ...(entry.question.en ? [entry.question.en] : []),
-          ],
-          aliases: entry.aliases,
-        }));
+      const matches = this.localMatcher.findTopMatches(
+        input.message,
+        activeEntries,
+        12,
+      );
+      const shortlistEntries =
+        matches.length > 0
+          ? matches.map(({ entry }) => entry)
+          : activeEntries.slice(0, 12);
+      const shortlist = shortlistEntries.map((entry) => ({
+        id: entry.id,
+        questions: [
+          entry.question.es,
+          ...(entry.question.en ? [entry.question.en] : []),
+        ],
+        aliases: entry.aliases,
+      }));
       const normalizedQuestion = input.message
         .normalize("NFKC")
         .trim()
@@ -233,8 +245,9 @@ export class AnswerQuestionUseCase {
         usedLlm: true,
         ...(decision.confidence === "medium" ? { lowConfidence: true } : {}),
       };
-    } catch {
-      // 5b. Si Gemini falla o tarda demasiado, responder desde el JSON local
+    } catch (error) {
+      // 5b. Si el proveedor falla o tarda demasiado, responder desde el JSON local
+      this.logRoutingFailure(input, error);
       return this.buildDegradedResponse(
         input.message,
         language,
@@ -242,6 +255,25 @@ export class AnswerQuestionUseCase {
         "llm_unavailable",
       );
     }
+  }
+
+  private logRoutingFailure(input: AskQuestionInput, error: unknown): void {
+    if (error instanceof LlmDisabledError) return;
+    const providerError = error instanceof LlmProviderError ? error : undefined;
+    console.error(
+      JSON.stringify({
+        event: providerError ? "llm_provider_failed" : "llm_routing_failed",
+        requestId: input.requestId ?? null,
+        provider:
+          providerError?.provider ?? this.deps.llm.provider ?? "unknown",
+        name: error instanceof Error ? error.name : "UnknownError",
+        message:
+          error instanceof Error ? error.message : "Unknown routing error.",
+        ...(providerError?.status !== undefined
+          ? { status: providerError.status }
+          : {}),
+      }),
+    );
   }
 
   private async buildDegradedResponse(

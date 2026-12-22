@@ -1,6 +1,6 @@
 export interface RateLimitResult {
   allowed: boolean;
-  reason?: "burst_limit" | "global_daily_limit";
+  reason?: "burst_limit" | "ip_daily_limit" | "global_daily_limit";
 }
 
 export interface RateLimitPort {

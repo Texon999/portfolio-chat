@@ -4,6 +4,12 @@ import { D1UnansweredLogAdapter } from "./adapters/out/d1-unanswered/D1Unanswere
 import { D1KnowledgeAdapter } from "./adapters/out/d1-knowledge/D1KnowledgeAdapter";
 import { D1RouteCacheAdapter } from "./adapters/out/d1-route-cache/D1RouteCacheAdapter";
 import { GeminiLlmAdapter } from "./adapters/out/gemini/GeminiLlmAdapter";
+import { DisabledLlmAdapter } from "./adapters/out/none/DisabledLlmAdapter";
+import {
+  DEFAULT_WORKERS_AI_MODEL,
+  WorkersAiLlmAdapter,
+} from "./adapters/out/workers-ai/WorkersAiLlmAdapter";
+import type { LlmPort } from "./application/ports/LlmPort";
 import { AnswerQuestionUseCase } from "./application/use-cases/AnswerQuestionUseCase";
 import { z } from "zod";
 import { AdminAuthService } from "./adapters/out/admin/AdminAuthService";
@@ -12,13 +18,17 @@ import { D1ChatEventAdapter } from "./adapters/out/d1-events/D1ChatEventAdapter"
 
 const EnvSchema = z
   .object({
-    GEMINI_API_KEY: z.string().min(1),
-    GEMINI_MODEL: z.string().min(1),
+    ROUTER_PROVIDER: z.enum(["gemini", "workers-ai", "none"]).default("gemini"),
+    GEMINI_API_KEY: z.string().min(1).optional(),
+    GEMINI_MODEL: z.string().min(1).optional(),
+    WORKERS_AI_MODEL: z.string().min(1).default(DEFAULT_WORKERS_AI_MODEL),
+    AI: z.custom<Ai>((value) => value !== undefined).optional(),
     IP_HASH_SALT: z.string().min(32),
     DB: z.custom<D1Database>((value) => value !== undefined),
     TURNSTILE_ENABLED: z.enum(["true", "false"]).default("false"),
     TURNSTILE_SECRET_KEY: z.string().optional(),
     RATE_LIMIT_PER_MINUTE: z.string().regex(/^\d+$/).default("20"),
+    IP_DAILY_LIMIT: z.string().regex(/^\d+$/).default("30"),
     GLOBAL_DAILY_LIMIT: z.string().regex(/^\d+$/).default("250"),
     ALLOWED_ORIGIN: z.string().min(1).default("http://localhost:5173"),
     ADMIN_EMAIL: z.string().email().optional(),
@@ -26,6 +36,29 @@ const EnvSchema = z
     JWT_SECRET: z.string().min(32).optional(),
   })
   .superRefine((env, context) => {
+    if (env.ROUTER_PROVIDER === "gemini") {
+      if (!env.GEMINI_API_KEY) {
+        context.addIssue({
+          code: "custom",
+          path: ["GEMINI_API_KEY"],
+          message: "GEMINI_API_KEY is required when ROUTER_PROVIDER=gemini.",
+        });
+      }
+      if (!env.GEMINI_MODEL) {
+        context.addIssue({
+          code: "custom",
+          path: ["GEMINI_MODEL"],
+          message: "GEMINI_MODEL is required when ROUTER_PROVIDER=gemini.",
+        });
+      }
+    }
+    if (env.ROUTER_PROVIDER === "workers-ai" && !env.AI) {
+      context.addIssue({
+        code: "custom",
+        path: ["AI"],
+        message: "The AI binding is required when ROUTER_PROVIDER=workers-ai.",
+      });
+    }
     const adminValues = [
       env.ADMIN_EMAIL,
       env.ADMIN_PASSWORD_HASH,
@@ -47,10 +80,14 @@ const EnvSchema = z
   });
 
 export interface WorkerEnv {
+  ROUTER_PROVIDER?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  WORKERS_AI_MODEL?: string;
+  AI?: Ai;
   IP_HASH_SALT?: string;
   RATE_LIMIT_PER_MINUTE?: string;
+  IP_DAILY_LIMIT?: string;
   GLOBAL_DAILY_LIMIT?: string;
   ALLOWED_ORIGIN?: string;
   TURNSTILE_ENABLED?: string;
@@ -68,14 +105,23 @@ function buildAppForEnv(env: WorkerEnv, ctx?: ExecutionContext) {
     db: config.DB,
     salt: config.IP_HASH_SALT,
     perMinuteLimit: Number(config.RATE_LIMIT_PER_MINUTE),
+    perIpDailyLimit: Number(config.IP_DAILY_LIMIT),
     globalDailyLimit: Number(config.GLOBAL_DAILY_LIMIT),
   });
   const unansweredLog = new D1UnansweredLogAdapter(config.DB);
 
-  const llm = new GeminiLlmAdapter({
-    apiKey: config.GEMINI_API_KEY,
-    model: config.GEMINI_MODEL,
-  });
+  const llm: LlmPort =
+    config.ROUTER_PROVIDER === "workers-ai"
+      ? new WorkersAiLlmAdapter({
+          ai: config.AI as Ai,
+          model: config.WORKERS_AI_MODEL,
+        })
+      : config.ROUTER_PROVIDER === "none"
+        ? new DisabledLlmAdapter()
+        : new GeminiLlmAdapter({
+            apiKey: config.GEMINI_API_KEY as string,
+            model: config.GEMINI_MODEL as string,
+          });
 
   const useCase = new AnswerQuestionUseCase({
     knowledge: knowledgeAdapter,

@@ -797,6 +797,7 @@ export function createHttpApp(
       message: parsed.data.message,
       language: parsed.data.language,
       ipAddress,
+      requestId: c.get("requestId"),
     });
 
     if (options.events) {
