@@ -33,7 +33,7 @@ En otra terminal, inicia el cliente web:
 npm run dev --workspace @portfolio-chat/web
 ```
 
-Configura `ROUTER_PROVIDER` (`gemini` por defecto, `workers-ai` o `none`) e `IP_HASH_SALT` en `apps/api/.dev.vars` para desarrollo. Con `gemini` configura también `GEMINI_API_KEY` y `GEMINI_MODEL`; con `workers-ai` el Worker usa el binding `AI` y `WORKERS_AI_MODEL`. En despliegues, usa secretos de Cloudflare. Staging usa Workers AI con `@cf/zai-org/glm-4.7-flash`; consulta la [decisión de arquitectura](docs/adr/0006-workers-ai-router.md). `GEMINI_MODEL` se elige en Google AI Studio y no está fijado en el código.
+Configura `ROUTER_PROVIDER` (`gemini` por defecto, `workers-ai` o `none`) e `IP_HASH_SALT` en `apps/api/.dev.vars` para desarrollo. Con `gemini` configura también `GEMINI_API_KEY` y `GEMINI_MODEL`; con `workers-ai` el Worker usa el binding `AI`, `WORKERS_AI_MODEL` y `WORKERS_AI_TIMEOUT_MS` (8000 ms por defecto; staging usa 4000 ms). En despliegues, usa secretos de Cloudflare. Staging usa Workers AI con `@cf/zai-org/glm-4.7-flash`; consulta la [decisión de arquitectura](docs/adr/0006-workers-ai-router.md). `GEMINI_MODEL` se elige en Google AI Studio y no está fijado en el código.
 
 ## Scripts
 
