@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import devBundle from "../../seeds/development/knowledge.json";
+import { DisabledLlmAdapter } from "../../src/adapters/out/none/DisabledLlmAdapter";
 import { JsonKnowledgeAdapter } from "../../src/adapters/out/json-knowledge/JsonKnowledgeAdapter";
-import type { LlmPort } from "../../src/application/ports/LlmPort";
+import {
+  LlmProviderError,
+  type LlmPort,
+} from "../../src/application/ports/LlmPort";
 import type { RateLimitPort } from "../../src/application/ports/RateLimitPort";
+import type { RouteCachePort } from "../../src/application/ports/RouteCachePort";
 import type {
   UnansweredLogPort,
   UnansweredLogRecord,
@@ -14,6 +19,9 @@ function makeFixture(options?: {
   nowIso?: string;
   llmDecision?: LlmDecision;
   llmThrows?: boolean;
+  llmError?: Error;
+  llmOverride?: LlmPort;
+  routeCache?: RouteCachePort;
   rateAllowed?: boolean;
 }) {
   let llmCalls = 0;
@@ -25,9 +33,11 @@ function makeFixture(options?: {
     unworkedTopics: devBundle.unworkedTopics,
   });
 
-  const llm: LlmPort = {
+  const llm: LlmPort = options?.llmOverride ?? {
+    provider: "workers-ai",
     async answer() {
       llmCalls++;
+      if (options?.llmError) throw options.llmError;
       if (options?.llmThrows) throw new Error("Simulated timeout");
       return (
         options?.llmDecision ?? {
@@ -57,6 +67,7 @@ function makeFixture(options?: {
     llm,
     rateLimit,
     unansweredLog,
+    routeCache: options?.routeCache,
     clock: () => new Date(options?.nowIso ?? "2026-12-18T12:00:00Z"),
   });
 
@@ -182,12 +193,102 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
   });
 
   it("entra en modo degradado (5b) cuando el LLM falla o agota timeout", async () => {
-    const { useCase } = makeFixture({ llmThrows: true });
-    const res = await useCase.answerQuestion({
-      message: "clean architecture buenas practicas",
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    try {
+      const { useCase } = makeFixture({ llmThrows: true });
+      const res = await useCase.answerQuestion({
+        message: "clean architecture buenas practicas",
+      });
+
+      expect(res.status).toBe("degraded");
+      expect(res.usedEntryIds).toEqual(["buenas-practicas-arquitectura"]);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("registra el fallo real del proveedor con requestId y sin la pregunta", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    try {
+      const { useCase } = makeFixture({
+        llmError: new LlmProviderError(
+          "workers-ai",
+          "Workers AI request failed: daily neuron limit reached.",
+          { status: 429 },
+        ),
+      });
+      const question = "¿Qué framework backend usas? contacto privado";
+      const res = await useCase.answerQuestion({
+        message: question,
+        requestId: "request-123",
+      });
+
+      expect(res.status).toBe("degraded");
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      const logged = JSON.parse(
+        String(consoleError.mock.calls[0]?.[0]),
+      ) as Record<string, unknown>;
+      expect(logged).toEqual({
+        event: "llm_provider_failed",
+        requestId: "request-123",
+        provider: "workers-ai",
+        name: "LlmProviderError",
+        message: "Workers AI request failed: daily neuron limit reached.",
+        status: 429,
+      });
+      expect(JSON.stringify(logged)).not.toContain(question);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("no registra error cuando el proveedor está desactivado por configuración", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    try {
+      const { useCase } = makeFixture({
+        llmOverride: new DisabledLlmAdapter(),
+      });
+      const res = await useCase.answerQuestion({
+        message: "¿Qué framework backend usas?",
+        requestId: "request-disabled",
+      });
+
+      expect(res.status).toBe("degraded");
+      expect(res.usedEntryIds).toEqual(["stack-backend"]);
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("reutiliza la decisión cacheada sin volver a llamar al proveedor", async () => {
+    const cache = new Map<string, LlmDecision>();
+    const routeCache: RouteCachePort = {
+      async get(question, version) {
+        return cache.get(`${question}:${version}`) ?? null;
+      },
+      async set(question, version, decision) {
+        cache.set(`${question}:${version}`, decision);
+      },
+    };
+    const { useCase, getLlmCalls } = makeFixture({ routeCache });
+
+    const first = await useCase.answerQuestion({
+      message: "¿Qué backend manejas?",
+    });
+    const second = await useCase.answerQuestion({
+      message: "¿Qué backend manejas?",
     });
 
-    expect(res.status).toBe("degraded");
-    expect(res.usedEntryIds).toEqual(["buenas-practicas-arquitectura"]);
+    expect(first.status).toBe("answered");
+    expect(second.status).toBe("answered");
+    expect(second.usedEntryIds).toEqual(["stack-backend"]);
+    expect(getLlmCalls()).toBe(1);
   });
 });
