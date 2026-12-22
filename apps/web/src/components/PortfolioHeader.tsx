@@ -1,100 +1,92 @@
-import type { Language, ProfileResponse } from "../types/api";
+import { HelpCircleIcon, MoonIcon, RotateCcwIcon, SunIcon } from "./Icons";
 
 interface PortfolioHeaderProps {
-  profile: ProfileResponse | null;
-  language: Language;
-  onLanguageChange: (language: Language) => void;
+  name: string;
+  isDark: boolean;
+  hasMessages: boolean;
+  onToggleTheme: () => void;
   onOpenHowItWorks: () => void;
+  onNewChat: () => void;
 }
 
 export function PortfolioHeader({
-  profile,
-  language,
-  onLanguageChange,
+  name,
+  isDark,
+  hasMessages,
+  onToggleTheme,
   onOpenHowItWorks,
+  onNewChat,
 }: PortfolioHeaderProps) {
-  const availabilityLabel = profile
-    ? language === "en"
-      ? profile.availability.labelEn
-      : profile.availability.labelEs
-    : null;
-
   return (
-    <header className="border-b border-slate-200 bg-white px-4 py-4">
-      <div className="mx-auto flex max-w-3xl flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-slate-900">
-            {profile?.fullName || "Portafolio Interactivo"}
-          </h1>
-          <p className="text-sm text-slate-600">
-            {profile?.role ?? "Desarrollador Full Stack"}
-            {profile?.workMode ? ` · ${profile.workMode}` : ""}
-          </p>
-          {availabilityLabel && (
-            <p className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-              {availabilityLabel}
-            </p>
-          )}
-        </div>
+    <header
+      className="shrink-0 w-full border-b backdrop-blur-md animate-enter-down"
+      style={{
+        borderColor: isDark
+          ? "rgba(255, 255, 255, 0.06)"
+          : "rgba(23, 21, 22, 0.07)",
+        backgroundColor: isDark
+          ? "rgba(10, 10, 12, 0.72)"
+          : "rgba(250, 248, 248, 0.78)",
+      }}
+    >
+      <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+        <h1
+          className="text-sm sm:text-lg font-bold tracking-tight truncate min-w-0"
+          style={{ color: isDark ? "#F4F1F1" : "#171516" }}
+        >
+          {name}
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          {profile?.links.github && (
-            <a
-              href={profile.links.github}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
+        <div className="flex items-center gap-1.5 shrink-0">
+          {hasMessages && (
+            <button
+              type="button"
+              onClick={onNewChat}
+              aria-label="Iniciar nueva charla"
+              title="Nueva charla"
+              className="btn-tactile inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-[11px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
+              style={{
+                borderColor: isDark ? "#27262C" : "#E2DADA",
+                backgroundColor: isDark ? "#141418" : "#FFFFFF",
+                color: isDark ? "#C8C0C0" : "#4E4646",
+              }}
             >
-              GitHub
-            </a>
+              <RotateCcwIcon size={12} className="btn-icon-spin" />
+              <span className="hidden sm:inline">Nueva charla</span>
+            </button>
           )}
-          {profile?.links.linkedin && (
-            <a
-              href={profile.links.linkedin}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              LinkedIn
-            </a>
-          )}
-          {profile?.links.cv && (
-            <a
-              href={profile.links.cv}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              CV
-            </a>
-          )}
+
           <button
             type="button"
             onClick={onOpenHowItWorks}
-            className="underline"
+            aria-label="Cómo funciona este chat"
+            className="btn-tactile inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-[11px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
+            style={{
+              borderColor: isDark ? "#27262C" : "#E2DADA",
+              backgroundColor: isDark ? "#141418" : "#FFFFFF",
+              color: isDark ? "#C8C0C0" : "#4E4646",
+            }}
           >
-            {language === "en" ? "How it works" : "Cómo funciona"}
+            <HelpCircleIcon size={12} />
+            <span className="hidden sm:inline">Cómo funciona</span>
           </button>
-          <div
-            className="inline-flex rounded border border-slate-300"
-            role="group"
-            aria-label="Idioma"
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={
+              isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"
+            }
+            title={isDark ? "Modo claro" : "Modo oscuro"}
+            className="btn-tactile inline-flex items-center justify-center w-8 h-8 rounded-lg border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
+            style={{
+              borderColor: isDark ? "#27262C" : "#E2DADA",
+              backgroundColor: isDark ? "#141418" : "#FFFFFF",
+              color: isDark ? "#C8C0C0" : "#4E4646",
+            }}
           >
-            <button
-              type="button"
-              onClick={() => onLanguageChange("es")}
-              className={`px-2 py-0.5 text-xs ${language === "es" ? "bg-slate-900 text-white" : "text-slate-700"}`}
-            >
-              ES
-            </button>
-            <button
-              type="button"
-              onClick={() => onLanguageChange("en")}
-              className={`px-2 py-0.5 text-xs ${language === "en" ? "bg-slate-900 text-white" : "text-slate-700"}`}
-            >
-              EN
-            </button>
-          </div>
+            {isDark ? <SunIcon size={13} /> : <MoonIcon size={13} />}
+          </button>
         </div>
       </div>
     </header>
