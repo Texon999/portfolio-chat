@@ -7,9 +7,16 @@ import { detectLanguage } from "../../domain/policies/LanguagePolicy";
 import { MessageFilterPolicy } from "../../domain/policies/MessageFilterPolicy";
 import { PiiSanitizerPolicy } from "../../domain/policies/PiiSanitizerPolicy";
 import { ValidityPolicy } from "../../domain/policies/ValidityPolicy";
-import { LocalKnowledgeMatcher } from "../../domain/services/LocalKnowledgeMatcher";
+import {
+  LocalKnowledgeMatcher,
+  type ClearLocalMatch,
+} from "../../domain/services/LocalKnowledgeMatcher";
 import type { KnowledgePort } from "../ports/KnowledgePort";
-import type { LlmPort } from "../ports/LlmPort";
+import {
+  LlmDisabledError,
+  LlmProviderError,
+  type LlmPort,
+} from "../ports/LlmPort";
 import type { RateLimitPort } from "../ports/RateLimitPort";
 import type { RouteCachePort } from "../ports/RouteCachePort";
 import type { UnansweredLogPort } from "../ports/UnansweredLogPort";
@@ -27,6 +34,7 @@ export interface AskQuestionInput {
   message: string;
   language?: Language;
   ipAddress?: string;
+  requestId?: string;
 }
 
 export class AnswerQuestionUseCase {
@@ -122,15 +130,10 @@ export class AnswerQuestionUseCase {
       throw new Error("RATE_LIMITED");
     }
     if (!limit.allowed) {
-      return this.buildDegradedResponse(
-        input.message,
-        language,
-        now,
-        "quota_reached",
-      );
+      return this.buildDegradedResponse(input.message, language, now);
     }
 
-    // 3. Llamada única a Gemini con la base vigente (las entradas vencidas no se envían como actuales)
+    // 3. Llamada única al proveedor de routing con la base vigente (las entradas vencidas no se envían como actuales)
     const allEntries = await this.deps.knowledge.getAllEntries();
     const activeEntries = allEntries.filter(
       (entry) => !this.validityPolicy.isExpired(entry.validUntil, now),
@@ -138,16 +141,6 @@ export class AnswerQuestionUseCase {
     const activeMap = new Map(activeEntries.map((entry) => [entry.id, entry]));
 
     try {
-      const shortlist = this.localMatcher
-        .findTopMatches(input.message, activeEntries, 12)
-        .map(({ entry }) => ({
-          id: entry.id,
-          questions: [
-            entry.question.es,
-            ...(entry.question.en ? [entry.question.en] : []),
-          ],
-          aliases: entry.aliases,
-        }));
       const normalizedQuestion = input.message
         .normalize("NFKC")
         .trim()
@@ -158,6 +151,35 @@ export class AnswerQuestionUseCase {
         normalizedQuestion,
         kbVersion,
       );
+
+      if (!cached) {
+        const localMatch = this.localMatcher.findClearMatch(
+          input.message,
+          activeEntries,
+        );
+        if (localMatch) {
+          this.logLocalMatchSkip(input, language, localMatch);
+          return this.buildLocalMatchResponse(localMatch.entry, language);
+        }
+      }
+
+      const matches = this.localMatcher.findTopMatches(
+        input.message,
+        activeEntries,
+        12,
+      );
+      const shortlistEntries =
+        matches.length > 0
+          ? matches.map(({ entry }) => entry)
+          : activeEntries.slice(0, 12);
+      const shortlist = shortlistEntries.map((entry) => ({
+        id: entry.id,
+        questions: [
+          entry.question.es,
+          ...(entry.question.en ? [entry.question.en] : []),
+        ],
+        aliases: entry.aliases,
+      }));
       const decision =
         cached ??
         (await this.deps.llm.answer({
@@ -233,43 +255,77 @@ export class AnswerQuestionUseCase {
         usedLlm: true,
         ...(decision.confidence === "medium" ? { lowConfidence: true } : {}),
       };
-    } catch {
-      // 5b. Si Gemini falla o tarda demasiado, responder desde el JSON local
-      return this.buildDegradedResponse(
-        input.message,
-        language,
-        now,
-        "llm_unavailable",
-      );
+    } catch (error) {
+      // 5b. Si el proveedor falla o tarda demasiado, responder desde el JSON local
+      this.logRoutingFailure(input, error);
+      return this.buildDegradedResponse(input.message, language, now);
     }
+  }
+
+  private logRoutingFailure(input: AskQuestionInput, error: unknown): void {
+    if (error instanceof LlmDisabledError) return;
+    const providerError = error instanceof LlmProviderError ? error : undefined;
+    console.error(
+      JSON.stringify({
+        event: providerError ? "llm_provider_failed" : "llm_routing_failed",
+        requestId: input.requestId ?? null,
+        provider:
+          providerError?.provider ?? this.deps.llm.provider ?? "unknown",
+        name: error instanceof Error ? error.name : "UnknownError",
+        message:
+          error instanceof Error ? error.message : "Unknown routing error.",
+        ...(providerError?.status !== undefined
+          ? { status: providerError.status }
+          : {}),
+      }),
+    );
+  }
+
+  private logLocalMatchSkip(
+    input: AskQuestionInput,
+    language: Language,
+    match: ClearLocalMatch,
+  ): void {
+    console.info(
+      JSON.stringify({
+        event: "local_match_skip_llm",
+        requestId: input.requestId ?? null,
+        provider: this.deps.llm.provider ?? "unknown",
+        language,
+        entryId: match.entry.id,
+        score: Number(match.score.toFixed(2)),
+        margin: Number(match.margin.toFixed(2)),
+      }),
+    );
+  }
+
+  private buildLocalMatchResponse(
+    entry: KnowledgeEntry,
+    language: Language,
+  ): ChatResponse {
+    const localized = this.pickEntryAnswer(entry, language);
+    return {
+      status: "answered",
+      language,
+      answer: localized.text,
+      usedEntryIds: [entry.id],
+      sources: [this.toSource(entry)],
+      usedLlm: false,
+      ...(localized.note ? { note: localized.note } : {}),
+    };
   }
 
   private async buildDegradedResponse(
     question: string,
     language: Language,
     now: Date,
-    reason: "quota_reached" | "llm_unavailable",
   ): Promise<ChatResponse> {
     const entries = await this.deps.knowledge.getAllEntries();
     const best = this.localMatcher.findBestMatch(question, entries);
 
     if (!best) {
       await this.logUnanswered(question, language, "no_local_fallback", now);
-      return {
-        status: "degraded",
-        language,
-        answer:
-          language === "en"
-            ? "The AI assistant is temporarily in fallback mode and I couldn't match a direct entry. Try one of the suggested chips or check the profile links above."
-            : "El chat está temporalmente en modo respaldo y no encontré una coincidencia directa. Prueba uno de los chips sugeridos o revisa los enlaces de la cabecera.",
-        usedEntryIds: [],
-        sources: [],
-        usedLlm: false,
-        note:
-          reason === "quota_reached"
-            ? "Límite temporal alcanzado."
-            : "Respuesta local de respaldo.",
-      };
+      return this.buildNoAnswerResponse(language);
     }
 
     if (this.validityPolicy.isExpired(best.validUntil, now)) {

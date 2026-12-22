@@ -68,11 +68,14 @@ function sqlString(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function runWrangler(options: Options, sql: string): string {
+function runWrangler(
+  options: Options,
+  sql: string,
+  mode: "file" | "command" = "file",
+): string {
   const tempDir = mkdtempSync(join(tmpdir(), "portfolio-chat-kb-"));
   const sqlPath = join(tempDir, "query.sql");
   try {
-    writeFileSync(sqlPath, sql, "utf8");
     const args = [
       "d1",
       "execute",
@@ -82,9 +85,13 @@ function runWrangler(options: Options, sql: string): string {
       ...(options.env ? ["--env", options.env] : []),
       options.remote ? "--remote" : "--local",
       "--json",
-      "--file",
-      sqlPath,
     ];
+    if (mode === "file") {
+      writeFileSync(sqlPath, sql, "utf8");
+      args.push("--file", sqlPath);
+    } else {
+      args.push("--command", sql);
+    }
     return execFileSync(
       process.execPath,
       [resolve(root, "../../node_modules/wrangler/bin/wrangler.js"), ...args],
@@ -100,7 +107,9 @@ function runWrangler(options: Options, sql: string): string {
 }
 
 function decodeResults<T>(text: string): T[][] {
-  const parsed = JSON.parse(text) as Array<{
+  const jsonStart = text.search(/^\[/m);
+  if (jsonStart < 0) throw new Error("D1 did not return JSON output.");
+  const parsed = JSON.parse(text.slice(jsonStart)) as Array<{
     success: boolean;
     results?: T[];
     error?: string;
@@ -192,7 +201,7 @@ function exportBundle(options: Options): void {
     "SELECT topic, updated_at FROM unworked_topics ORDER BY topic",
   ];
   const results = decodeResults<Record<string, unknown>>(
-    runWrangler(options, `${queries.join(";\n")}\n`),
+    runWrangler(options, `${queries.join(";\n")}\n`, "command"),
   );
   const [
     profileRows = [],

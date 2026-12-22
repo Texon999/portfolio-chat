@@ -1,0 +1,58 @@
+{"question":"¿Cómo te describirías en pocas palabras?","language":"es","expectedIds":["cuentame-de-ti"]}
+{"question":"¿Quién es Juan David?","language":"es","expectedIds":["cuentame-de-ti"]}
+{"question":"¿A qué te dedicas actualmente?","language":"es","expectedIds":["a-que-te-dedicas"]}
+{"question":"¿Trabajas más en frontend o en backend?","language":"es","expectedIds":["a-que-te-dedicas"]}
+{"question":"¿Q haces?","language":"es","expectedIds":["a-que-te-dedicas"]}
+{"question":"¿Por qué deberían contratarme a mí?","language":"es","expectedIds":["por-que-contratarte"]}
+{"question":"¿Qué puedes aportar a una empresa?","language":"es","expectedIds":["por-que-contratarte"]}
+{"question":"¿Cuál es tu objetivo profesional?","language":"es","expectedIds":["que-buscas-en-tu-proximo-trabajo"]}
+{"question":"¿Cuándo podrías empezar?","language":"es","expectedIds":["disponibilidad-inicio"]}
+{"question":"¿Cuándo podrías iniciar?","language":"es","expectedIds":["disponibilidad-inicio"]}
+{"question":"¿Cuándo iniciarías?","language":"es","expectedIds":["disponibilidad-inicio"]}
+{"question":"¿Cuál es tu fecha de inicio?","language":"es","expectedIds":["disponibilidad-inicio"]}
+{"question":"¿Estás disponible para empezar ya?","language":"es","expectedIds":["disponibilidad-inicio"]}
+{"question":"¿Dónde vives actualmente?","language":"es","expectedIds":["modalidad-y-ubicacion"]}
+{"question":"¿Prefieres trabajar desde casa o ir a la oficina?","language":"es","expectedIds":["modalidad-y-ubicacion"]}
+{"question":"¿Cuáles son tus tecnologías principales?","language":"es","expectedIds":["tecnologias"]}
+{"question":"¿Sabes programar en Java?","language":"es","expectedIds":["tecnologias"]}
+{"question":"¿Cuál es tu mayor fortaleza?","language":"es","expectedIds":["fortalezas"]}
+{"question":"¿Qué estás estudiando actualmente?","language":"es","expectedIds":["aprendiendo-ahora"]}
+{"question":"¿Qué estás aprendiendo estos días?","language":"es","expectedIds":["aprendiendo-ahora"]}
+{"question":"¿Qué proyectos personales has hecho?","language":"es","expectedIds":["proyectos"]}
+{"question":"¿Cómo está hecho Cine Leonelda?","language":"es","expectedIds":["proyectos"]}
+{"question":"¿Qué funcionalidades tiene Typefi?","language":"es","expectedIds":["proyectos"]}
+{"question":"¿Qué hace BMO?","language":"es","expectedIds":["proyectos"]}
+{"question":"¿Cuál es tu disponibilidad?","language":"es","expectedIds":["disponibilidad-inicio"]}
+{"question":"Can you tell me about yourself?","language":"en","expectedIds":["cuentame-de-ti"]}
+{"question":"When can you start?","language":"en","expectedIds":["disponibilidad-inicio"]}
+{"question":"Are you available to start soon?","language":"en","expectedIds":["disponibilidad-inicio"]}
+{"question":"What is your tech stack?","language":"en","expectedIds":["tecnologias"]}
+{"question":"What projects have you built?","language":"en","expectedIds":["proyectos"]}
+{"question":"Tell me about your background","language":"en","expectedIds":["cuentame-de-ti"]}
+{"question":"Do you work remotely?","language":"en","expectedIds":["modalidad-y-ubicacion"]}
+{"question":"Do you speak English?","language":"en","expectedIds":["idiomas"]}
+{"question":"What kind of role are you looking for?","language":"en","expectedIds":["que-buscas-en-tu-proximo-trabajo"]}
+{"question":"¿Te gusta el cine?","language":"es","expectedIds":[]}
+{"question":"¿Me haces un asistente de voz?","language":"es","expectedIds":[]}
+{"question":"¿Me recomiendas una película para el fin de semana?","language":"es","expectedIds":[]}
+{"question":"¿Cuál es tu equipo de fútbol favorito?","language":"es","expectedIds":[]}
+{"question":"¿Sabes cocinar?","language":"es","expectedIds":[]}
+{"question":"¿Qué opinas del clima de hoy?","language":"es","expectedIds":[]}
+{"question":"¿Cuánto cuesta contratarte?","language":"es","expectedIds":[]}
+{"question":"¿Cuál es la capital de Francia?","language":"es","expectedIds":[]}
+{"question":"¿Te gusta el café?","language":"es","expectedIds":[]}
+{"question":"¿Me escribes una canción?","language":"es","expectedIds":[]}
+{"question":"¿Tienes mascotas?","language":"es","expectedIds":[]}
+{"question":"¿Qué música escuchas?","language":"es","expectedIds":[]}
+{"question":"¿Me ayudas con una tarea de matemáticas?","language":"es","expectedIds":[]}
+{"question":"¿Te gusta BMO?","language":"es","expectedIds":[]}
+{"question":"¿Sabes crear asistentes de voz?","language":"es","expectedIds":[]}
+{"question":"¿Qué opinas del cine colombiano?","language":"es","expectedIds":[]}
+{"question":"¿Cuál es tu película favorita?","language":"es","expectedIds":[]}
+{"question":"Can you build me a voice assistant?","language":"en","expectedIds":[]}
+{"question":"Do you like movies?","language":"en","expectedIds":[]}
+{"question":"What is your favorite movie?","language":"en","expectedIds":[]}
+{"question":"What is the weather in London?","language":"en","expectedIds":[]}
+{"question":"Who won the World Cup?","language":"en","expectedIds":[]}
+{"question":"Tell me a joke","language":"en","expectedIds":[]}
+{"question":"Can you cook?","language":"en","expectedIds":[]}

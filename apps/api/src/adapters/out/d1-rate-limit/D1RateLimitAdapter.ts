@@ -7,6 +7,7 @@ export interface D1RateLimitOptions {
   db: D1Database;
   salt: string;
   perMinuteLimit: number;
+  perIpDailyLimit?: number;
   globalDailyLimit: number;
 }
 
@@ -34,11 +35,22 @@ export class D1RateLimitAdapter implements RateLimitPort {
     const ipHash = await sha256Hex(`${this.options.salt}:${ipAddress}`);
 
     const ipKey = `ip:${minuteSlot}:${ipHash}`;
+    const ipDayKey = `ip-day:${daySlot}:${ipHash}`;
     const globalKey = `global:${daySlot}`;
 
     const ipCount = await this.incrementAndGet(ipKey, iso);
     if (ipCount > this.options.perMinuteLimit) {
       return { allowed: false, reason: "burst_limit" };
+    }
+
+    if (
+      this.options.perIpDailyLimit !== undefined &&
+      this.options.perIpDailyLimit > 0
+    ) {
+      const ipDailyCount = await this.incrementAndGet(ipDayKey, iso);
+      if (ipDailyCount > this.options.perIpDailyLimit) {
+        return { allowed: false, reason: "ip_daily_limit" };
+      }
     }
 
     const globalCount = await this.incrementAndGet(globalKey, iso);

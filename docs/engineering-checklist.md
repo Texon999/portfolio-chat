@@ -20,7 +20,7 @@
 - [ ] OpenAPI matches Hono routes and Zod schemas.
 - [ ] Secrets stay in local `.dev.vars` or provider-managed secret storage.
 - [ ] IP addresses are hashed before persistence and pending questions are sanitized.
-- [ ] Gemini never writes user-visible answers.
+- [ ] The configured LLM router (Gemini or Workers AI) never writes user-visible answers.
 
 ## Tests
 

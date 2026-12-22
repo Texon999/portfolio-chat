@@ -16,6 +16,7 @@
     "kb:export": "tsx scripts/kb.ts export",
     "admin:hash-password": "tsx scripts/admin-hash-password.ts",
     "eval": "tsx scripts/eval-routing.ts",
+    "eval:local": "tsx scripts/eval-local-matcher.ts",
     "openapi:export": "tsx scripts/export-openapi.ts"
   },
   "dependencies": {

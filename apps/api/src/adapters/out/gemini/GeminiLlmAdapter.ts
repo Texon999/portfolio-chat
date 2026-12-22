@@ -28,6 +28,7 @@ interface GeminiResponse {
 }
 
 export class GeminiLlmAdapter implements LlmPort {
+  readonly provider = "gemini" as const;
   private readonly timeoutMs: number;
   private readonly retryDelayMs: number;
   private readonly fetchImpl: typeof fetch;
