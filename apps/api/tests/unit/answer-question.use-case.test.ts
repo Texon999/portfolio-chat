@@ -14,9 +14,33 @@ import type {
 } from "../../src/application/ports/UnansweredLogPort";
 import { AnswerQuestionUseCase } from "../../src/application/use-cases/AnswerQuestionUseCase";
 import type { LlmDecision } from "../../src/domain/model/ChatModels";
+import type { KnowledgeEntry } from "../../src/domain/model/KnowledgeEntry";
+
+const TWO_TOPIC_REPLY =
+  "Veo que me preguntas dos cosas. ¿Me las preguntas una a la vez?";
+const FILTERED_REPLY =
+  "De eso no tengo información, pero puedo contarte sobre mis proyectos, tecnologías o disponibilidad.";
+
+function makeEntry(
+  id: string,
+  overrides: Partial<KnowledgeEntry> = {},
+): KnowledgeEntry {
+  return {
+    id,
+    category: "perfil",
+    tags: [id],
+    aliases: [id],
+    level: "dominio",
+    updatedAt: "2026-12-22",
+    question: { es: `¿${id}?` },
+    answer: { es: `Respuesta de ${id}.` },
+    ...overrides,
+  };
+}
 
 function makeFixture(options?: {
   nowIso?: string;
+  entries?: KnowledgeEntry[];
   llmDecision?: LlmDecision;
   llmThrows?: boolean;
   llmError?: Error;
@@ -28,8 +52,8 @@ function makeFixture(options?: {
   const logged: UnansweredLogRecord[] = [];
   const knowledge = new JsonKnowledgeAdapter({
     profile: devBundle.profile,
-    entries: devBundle.entries,
-    chips: devBundle.chips,
+    entries: options?.entries ?? devBundle.entries,
+    chips: options?.entries ? [] : devBundle.chips,
     unworkedTopics: devBundle.unworkedTopics,
   });
 
@@ -114,6 +138,128 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
     expect(getLlmCalls()).toBe(0);
   });
 
+  it("pide aclaración sin llamar al LLM cuando detecta dos temas distintos", async () => {
+    const { useCase, getLlmCalls } = makeFixture({
+      entries: [
+        makeEntry("disponibilidad-inicio", {
+          category: "disponibilidad",
+          tags: ["disponibilidad", "inicio"],
+          aliases: ["cuándo puedes empezar"],
+          question: { es: "¿Cuándo puedes empezar?" },
+          answer: { es: "Disponible desde enero de 2027." },
+        }),
+        makeEntry("tecnologias", {
+          category: "stack",
+          tags: ["tecnologias"],
+          aliases: ["tecnologías", "qué sabes"],
+          question: { es: "¿Qué sabes de programación?" },
+          answer: { es: "Trabajo con TypeScript y React." },
+        }),
+      ],
+    });
+
+    const res = await useCase.answerQuestion({
+      message: "¿Cuándo puedes empezar y qué sabes?",
+    });
+
+    expect(res.status).toBe("answered");
+    expect(res.answer).toBe(TWO_TOPIC_REPLY);
+    expect(res.usedLlm).toBe(false);
+    expect(res.usedEntryIds).toEqual([]);
+    expect(res.sources).toEqual([]);
+    expect(getLlmCalls()).toBe(0);
+  });
+
+  it("responde localmente un saludo con pregunta sin pedir aclaración", async () => {
+    const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const { useCase, getLlmCalls } = makeFixture({
+        entries: [
+          makeEntry("saludo", {
+            tags: ["saludo"],
+            aliases: ["hola"],
+            question: { es: "Hola" },
+            answer: { es: "¡Hola! Pregúntame por mis proyectos." },
+          }),
+          makeEntry("proyectos", {
+            category: "proyectos",
+            tags: ["proyectos"],
+            aliases: ["proyectos", "qué proyectos tienes"],
+            question: { es: "¿Qué proyectos tienes?" },
+            answer: { es: "Tengo Typefi y Cine Leonelda." },
+          }),
+        ],
+      });
+
+      const res = await useCase.answerQuestion({
+        message: "hola, qué proyectos tienes",
+      });
+
+      expect(res.status).toBe("answered");
+      expect(res.answer).toBe("Tengo Typefi y Cine Leonelda.");
+      expect(res.usedEntryIds).toEqual(["proyectos"]);
+      expect(res.usedLlm).toBe(false);
+      expect(getLlmCalls()).toBe(0);
+    } finally {
+      consoleInfo.mockRestore();
+    }
+  });
+
+  it("mantiene la ficha de dedicación para la pregunta frontend o backend", async () => {
+    const { useCase, getLlmCalls } = makeFixture({
+      entries: [
+        makeEntry("a-que-te-dedicas", {
+          tags: ["frontend", "backend"],
+          aliases: ["eres frontend o backend"],
+          question: { es: "¿A qué te dedicas?" },
+          answer: {
+            es: "Me gusta el frontend y también disfruto el backend.",
+          },
+        }),
+        makeEntry("frontend", {
+          category: "stack",
+          tags: ["frontend"],
+          aliases: ["qué usas en frontend"],
+        }),
+        makeEntry("backend", {
+          category: "stack",
+          tags: ["backend"],
+          aliases: ["qué usas en backend"],
+        }),
+      ],
+    });
+
+    const res = await useCase.answerQuestion({
+      message: "eres frontend o backend",
+    });
+
+    expect(res.status).toBe("answered");
+    expect(res.usedEntryIds).toEqual(["a-que-te-dedicas"]);
+    expect(res.answer).toContain("frontend");
+    expect(res.answer).not.toBe(TWO_TOPIC_REPLY);
+    expect(res.usedLlm).toBe(false);
+    expect(getLlmCalls()).toBe(0);
+  });
+
+  it("usa el mensaje filtered actualizado para preguntas fuera del portafolio", async () => {
+    const { useCase, getLlmCalls } = makeFixture({
+      llmDecision: {
+        intent: "smalltalk",
+        entryIds: [],
+        confidence: "high",
+        language: "es",
+      },
+    });
+
+    const res = await useCase.answerQuestion({ message: "¿Te gusta el cine?" });
+
+    expect(res.status).toBe("filtered");
+    expect(res.answer).toBe(FILTERED_REPLY);
+    expect(res.usedLlm).toBe(true);
+    expect(res.usedEntryIds).toEqual([]);
+    expect(getLlmCalls()).toBe(1);
+  });
+
   it("acepta respuesta válida del LLM con usedEntryIds existentes", async () => {
     const { useCase, getLlmCalls } = makeFixture();
     const res = await useCase.answerQuestion({
@@ -180,7 +326,7 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
     expect(logged[0]?.sanitizedQuestion).not.toContain("hr@empresa.com");
   });
 
-  it("answers medium confidence using D1 text and queues review", async () => {
+  it("returns no_answer instead of answering a plausible medium-confidence match", async () => {
     const { useCase, logged } = makeFixture({
       llmDecision: {
         intent: "portfolio_question",
@@ -190,11 +336,13 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
       },
     });
     const result = await useCase.answerQuestion({
-      message: "¿Has usado Kafka?",
+      message: "¿Tienes mascotas?",
     });
-    expect(result.status).toBe("answered");
-    expect(result.lowConfidence).toBe(true);
-    expect(result.answer).toContain("Express");
+    expect(result.status).toBe("no_answer");
+    expect(result.usedEntryIds).toEqual([]);
+    expect(result.sources).toEqual([]);
+    expect(result.lowConfidence).toBeUndefined();
+    expect(result.answer).not.toContain("Express");
     expect(logged[0]?.reason).toBe("low_confidence");
   });
 
@@ -212,6 +360,123 @@ describe("AnswerQuestionUseCase — flujo completo del pipeline", () => {
     });
     expect(result.status).toBe("no_answer");
     expect(logged[0]?.reason).toBe("llm_unanswerable");
+  });
+
+  it.each([
+    "¿Cuál es tu color favorito?",
+    "¿Sabes tocar guitarra?",
+    "¿Qué disfrutas de cocinar?",
+  ])(
+    "responde no_answer sin elegir una ficha parecida para %s",
+    async (message) => {
+      const { useCase, logged, getLlmCalls } = makeFixture({
+        llmDecision: {
+          intent: "portfolio_question",
+          entryIds: [],
+          confidence: "low",
+          language: "es",
+        },
+      });
+      const result = await useCase.answerQuestion({ message });
+
+      expect(result.status).toBe("no_answer");
+      expect(result.usedEntryIds).toEqual([]);
+      expect(result.sources).toEqual([]);
+      expect(getLlmCalls()).toBe(1);
+      expect(logged[0]?.reason).toBe("llm_unanswerable");
+    },
+  );
+
+  it("responde motivacion sin LLM para las nuevas formas de preguntar", async () => {
+    const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const entries = [
+        makeEntry("motivacion", {
+          tags: ["motivacion"],
+          aliases: [
+            "qué te motiva",
+            "qué te gusta de programar",
+            "qué te gusta de poder programar",
+            "qué disfrutas de programar",
+          ],
+          question: { es: "¿Qué te motiva a programar?" },
+          answer: { es: "Disfruto crear cosas con código." },
+        }),
+        makeEntry("aprendiendo-ahora", {
+          category: "stack",
+          tags: ["aprendiendo", "arquitectura"],
+          aliases: ["qué estás aprendiendo"],
+          question: { es: "¿Qué estás aprendiendo ahora?" },
+          answer: { es: "Estoy profundizando en arquitectura." },
+        }),
+      ];
+      const { useCase, getLlmCalls } = makeFixture({ entries });
+
+      for (const message of [
+        "Que te gusta de poder programar",
+        "¿Qué te gusta de programar?",
+        "¿Qué disfrutas de programar?",
+      ]) {
+        const result = await useCase.answerQuestion({ message });
+
+        expect(result.status).toBe("answered");
+        expect(result.usedEntryIds).toEqual(["motivacion"]);
+        expect(result.answer).toBe("Disfruto crear cosas con código.");
+        expect(result.usedLlm).toBe(false);
+      }
+      expect(getLlmCalls()).toBe(0);
+    } finally {
+      consoleInfo.mockRestore();
+    }
+  });
+
+  it("prioriza una coincidencia local clara sobre una decisión antigua en caché", async () => {
+    const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const entries = [
+        makeEntry("motivacion", {
+          tags: ["motivacion"],
+          aliases: [
+            "qué te gusta de programar",
+            "qué te gusta de poder programar",
+            "qué disfrutas de programar",
+          ],
+          question: { es: "¿Qué te motiva a programar?" },
+          answer: { es: "Disfruto crear cosas con código." },
+        }),
+        makeEntry("aprendiendo-ahora", {
+          category: "stack",
+          tags: ["aprendiendo", "arquitectura"],
+          aliases: ["qué estás aprendiendo"],
+          question: { es: "¿Qué estás aprendiendo ahora?" },
+          answer: { es: "Estoy profundizando en arquitectura." },
+        }),
+      ];
+      const routeCache: RouteCachePort = {
+        async get() {
+          return {
+            intent: "portfolio_question",
+            entryIds: ["aprendiendo-ahora"],
+            confidence: "high",
+            language: "es",
+          };
+        },
+        async set() {},
+      };
+      const { useCase, getLlmCalls } = makeFixture({ entries, routeCache });
+
+      const result = await useCase.answerQuestion({
+        message: "Que te gusta de poder programar",
+      });
+
+      expect(result.status).toBe("answered");
+      expect(result.usedEntryIds).toEqual(["motivacion"]);
+      expect(result.answer).toBe("Disfruto crear cosas con código.");
+      expect(result.usedLlm).toBe(false);
+      expect(getLlmCalls()).toBe(0);
+    } finally {
+      consoleInfo.mockRestore();
+    }
   });
 
   it("entra en modo degradado (5b) cuando se excede el límite", async () => {

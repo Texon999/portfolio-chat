@@ -179,4 +179,169 @@ describe("LocalKnowledgeMatcher", () => {
       matcher.findBestMatch("¿Cuál es tu salario esperado?", entries),
     ).toBeNull();
   });
+
+  it("detecta dos temas distintos cuando la pregunta pide dos cosas", () => {
+    const entries = [
+      makeEntry("disponibilidad-inicio", {
+        tags: ["disponibilidad", "inicio"],
+        aliases: ["cuándo puedes empezar"],
+        question: { es: "¿Cuándo puedes empezar?" },
+      }),
+      makeEntry("tecnologias", {
+        tags: ["tecnologias"],
+        aliases: ["tecnologías", "qué sabes"],
+        question: { es: "¿Qué sabes de programación?" },
+      }),
+    ];
+    const question = "¿Cuándo puedes empezar y qué sabes?";
+
+    expect(
+      matcher
+        .findDistinctTopicMatches(question, entries)
+        .map((entry) => entry.id),
+    ).toEqual(["disponibilidad-inicio", "tecnologias"]);
+    expect(matcher.findClearMatch(question, entries)).toBeNull();
+  });
+
+  it("no pide aclaración para un saludo seguido de una sola pregunta", () => {
+    const entries = [
+      makeEntry("saludo", {
+        tags: ["saludo"],
+        aliases: ["hola"],
+        question: { es: "Hola" },
+      }),
+      makeEntry("proyectos", {
+        tags: ["proyectos"],
+        aliases: ["proyectos", "qué proyectos tienes"],
+        question: { es: "¿Qué proyectos tienes?" },
+      }),
+    ];
+    const question = "hola, qué proyectos tienes";
+
+    expect(matcher.findDistinctTopicMatches(question, entries)).toEqual([]);
+    expect(matcher.findClearMatch(question, entries)).toMatchObject({
+      entry: { id: "proyectos" },
+    });
+  });
+
+  it("no pide aclaración cuando dos paráfrasis hablan del mismo tema", () => {
+    const entries = [
+      makeEntry("proyectos", {
+        tags: ["proyectos"],
+        aliases: ["proyectos", "qué proyectos tienes", "qué has hecho"],
+        question: { es: "¿Qué proyectos tienes?" },
+      }),
+    ];
+    const question = "¿Qué proyectos tienes y qué has hecho?";
+
+    expect(matcher.findDistinctTopicMatches(question, entries)).toEqual([]);
+    expect(matcher.findClearMatch(question, entries)).toMatchObject({
+      entry: { id: "proyectos" },
+    });
+  });
+
+  it("no pide aclaración para una elección entre frontend y backend", () => {
+    const entries = [
+      makeEntry("a-que-te-dedicas", {
+        tags: ["frontend", "backend"],
+        aliases: ["eres frontend o backend"],
+        question: { es: "¿Eres frontend o backend?" },
+      }),
+      makeEntry("frontend", {
+        tags: ["frontend"],
+        aliases: ["qué usas en frontend"],
+        question: { es: "¿Qué usas en frontend?" },
+      }),
+      makeEntry("backend", {
+        tags: ["backend"],
+        aliases: ["qué usas en backend"],
+        question: { es: "¿Qué usas en backend?" },
+      }),
+    ];
+    const question = "eres frontend o backend";
+
+    expect(matcher.findDistinctTopicMatches(question, entries)).toEqual([]);
+    expect(matcher.findClearMatch(question, entries)).toMatchObject({
+      entry: { id: "a-que-te-dedicas" },
+    });
+  });
+
+  it("no fuerza coincidencias locales para preguntas de opinión", () => {
+    const entries = [
+      makeEntry("proyecto-cine-leonelda", {
+        tags: ["cine"],
+        aliases: ["cine"],
+        question: { es: "¿Te gusta el cine?" },
+      }),
+    ];
+    const question = "¿Te gusta el cine?";
+
+    expect(matcher.findTopMatches(question, entries)).toEqual([]);
+    expect(matcher.findClearMatch(question, entries)).toBeNull();
+  });
+
+  it("reconoce las nuevas formas de preguntar por la motivación", () => {
+    const entries = [
+      makeEntry("motivacion", {
+        tags: ["motivacion"],
+        aliases: [
+          "por qué te gusta programar",
+          "qué te motiva",
+          "qué te gusta de programar",
+          "qué te gusta de poder programar",
+          "qué disfrutas de programar",
+        ],
+        question: { es: "¿Qué te motiva a programar?" },
+      }),
+      makeEntry("aprendiendo-ahora", {
+        tags: ["aprendiendo", "arquitectura"],
+        aliases: ["qué estás aprendiendo"],
+        question: { es: "¿Qué estás aprendiendo ahora?" },
+      }),
+    ];
+
+    for (const question of [
+      "Que te gusta de poder programar",
+      "¿Qué te gusta de poder programar?",
+      "QUE TE GUSTA DE PODER PROGRAMAR",
+      "qué te gusta de programar",
+      "Oye, ¿qué te gusta de programar?",
+      "¿Qué disfrutas de programar?",
+    ]) {
+      expect(matcher.findClearMatch(question, entries)).toMatchObject({
+        entry: { id: "motivacion" },
+      });
+    }
+  });
+
+  it("no devuelve la ficha más parecida cuando ninguna responde directamente", () => {
+    const entries = [
+      makeEntry("motivacion", {
+        tags: ["motivacion"],
+        aliases: [
+          "qué te motiva",
+          "qué te gusta de programar",
+          "qué te gusta de poder programar",
+          "qué disfrutas de programar",
+        ],
+        question: { es: "¿Qué te motiva a programar?" },
+      }),
+      makeEntry("aprendiendo-ahora", {
+        tags: ["aprendiendo", "arquitectura"],
+        aliases: ["qué estás aprendiendo"],
+        question: { es: "¿Qué estás aprendiendo ahora?" },
+      }),
+    ];
+
+    for (const question of [
+      "¿Tienes mascotas?",
+      "¿Cuál es tu color favorito?",
+      "¿Qué te gusta de cocinar?",
+      "¿Qué disfrutas de cocinar?",
+      "¿Sabes tocar guitarra?",
+    ]) {
+      expect(matcher.findClearMatch(question, entries)).toBeNull();
+      expect(matcher.findBestMatch(question, entries)).toBeNull();
+    }
+  });
 });

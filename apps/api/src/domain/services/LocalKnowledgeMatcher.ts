@@ -321,6 +321,70 @@ function tokenize(value: string): string[] {
     .map(normalizePlural);
 }
 
+const SOCIAL_PHRASES = new Set(
+  [
+    "hola",
+    "holaa",
+    "holi",
+    "buenas",
+    "buenos dias",
+    "buenas tardes",
+    "buenas noches",
+    "que tal",
+    "hey",
+    "saludos",
+    "como estas",
+    "como vas",
+    "todo bien",
+    "como te va",
+    "que mas",
+    "que hubo",
+    "gracias",
+    "muchas gracias",
+    "mil gracias",
+    "genial gracias",
+    "ok gracias",
+    "te agradezco",
+    "adios",
+    "chao",
+    "hasta luego",
+    "nos vemos",
+    "hasta pronto",
+    "me voy",
+    "que chevere",
+    "que bien",
+    "muy interesante",
+    "me gusta tu chat",
+    "buen trabajo",
+    "esta genial",
+    "que bonito",
+    "hi",
+    "hello",
+    "thanks",
+    "thank you",
+  ].map(normalizePhrase),
+);
+
+const OPINION_PATTERNS: RegExp[] = [
+  /^(?:que\s+)?(?:te\s+gusta|te\s+gustan|te\s+encanta|te\s+encantan|opinas|piensas|prefieres|crees|que\s+opinas)\b/,
+];
+
+function isOpinionQuestion(question: string): boolean {
+  const normalized = normalizePhrase(question);
+  return OPINION_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+function splitQuestionClauses(question: string): string[] {
+  return normalizeText(question)
+    .split(/\s+(?:y|e|and)\s+|[,;.!?¿¡]+/i)
+    .map((clause) => clause.trim())
+    .filter(Boolean);
+}
+
+function isSocialClause(clause: string): boolean {
+  return SOCIAL_PHRASES.has(normalizePhrase(clause));
+}
+
 function containsFullAlias(question: string, alias: string): boolean {
   const normalizedAlias = normalizePhrase(alias);
   if (!normalizedAlias) return false;
@@ -390,6 +454,22 @@ export class LocalKnowledgeMatcher {
     return { entry: best.entry, score: best.score, margin };
   }
 
+  findDistinctTopicMatches(
+    question: string,
+    entries: KnowledgeEntry[],
+  ): KnowledgeEntry[] {
+    const clauses = splitQuestionClauses(question);
+    if (clauses.length < 2) return [];
+
+    const matched = new Map<string, KnowledgeEntry>();
+    for (const clause of clauses) {
+      if (isSocialClause(clause)) continue;
+      const match = this.findClearMatch(clause, entries);
+      if (match) matched.set(match.entry.id, match.entry);
+    }
+    return matched.size >= 2 ? [...matched.values()] : [];
+  }
+
   /** Deterministic candidate used only by the local fallback path. */
   findBestMatch(
     question: string,
@@ -403,9 +483,19 @@ export class LocalKnowledgeMatcher {
     entries: KnowledgeEntry[],
   ): ScoredEntry[] {
     const queryTokens = Array.from(new Set(tokenize(question)));
+    const normalizedQuestion = normalizePhrase(question);
+    const opinionQuestion = isOpinionQuestion(question);
     const scored: ScoredEntry[] = [];
 
     for (const entry of entries) {
+      if (
+        opinionQuestion &&
+        !entry.aliases.some(
+          (alias) => normalizePhrase(alias) === normalizedQuestion,
+        )
+      ) {
+        continue;
+      }
       const tagSet = new Set(entry.tags.flatMap(tokenize));
       const questionTokens = new Set([
         ...tokenize(entry.question.es),
@@ -428,6 +518,13 @@ export class LocalKnowledgeMatcher {
 
       for (const alias of entry.aliases) {
         if (!containsFullAlias(question, alias)) continue;
+        const normalizedAlias = normalizePhrase(alias);
+        if (
+          normalizedAlias !== normalizedQuestion &&
+          SOCIAL_PHRASES.has(normalizedAlias)
+        ) {
+          continue;
+        }
         exactAlias = true;
         addScore(FULL_ALIAS_WEIGHT, isGenericPhrase(alias));
       }

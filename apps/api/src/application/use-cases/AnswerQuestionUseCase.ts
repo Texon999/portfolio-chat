@@ -21,6 +21,13 @@ import type { RateLimitPort } from "../ports/RateLimitPort";
 import type { RouteCachePort } from "../ports/RouteCachePort";
 import type { UnansweredLogPort } from "../ports/UnansweredLogPort";
 
+const TWO_TOPIC_CLARIFICATION =
+  "Veo que me preguntas dos cosas. ¿Me las preguntas una a la vez?";
+const FILTERED_ANSWER_ES =
+  "De eso no tengo información, pero puedo contarte sobre mis proyectos, tecnologías o disponibilidad.";
+const FILTERED_ANSWER_EN =
+  "I don't have information about that, but I can tell you about my projects, technologies, or availability.";
+
 export interface AnswerQuestionDependencies {
   knowledge: KnowledgePort;
   llm: LlmPort;
@@ -140,7 +147,31 @@ export class AnswerQuestionUseCase {
     );
     const activeMap = new Map(activeEntries.map((entry) => [entry.id, entry]));
 
+    const distinctTopics = this.localMatcher.findDistinctTopicMatches(
+      input.message,
+      activeEntries,
+    );
+    if (distinctTopics.length >= 2) {
+      return {
+        status: "answered",
+        language,
+        answer: TWO_TOPIC_CLARIFICATION,
+        usedEntryIds: [],
+        sources: [],
+        usedLlm: false,
+      };
+    }
+
     try {
+      const localMatch = this.localMatcher.findClearMatch(
+        input.message,
+        activeEntries,
+      );
+      if (localMatch) {
+        this.logLocalMatchSkip(input, language, localMatch);
+        return this.buildLocalMatchResponse(localMatch.entry, language);
+      }
+
       const normalizedQuestion = input.message
         .normalize("NFKC")
         .trim()
@@ -151,17 +182,6 @@ export class AnswerQuestionUseCase {
         normalizedQuestion,
         kbVersion,
       );
-
-      if (!cached) {
-        const localMatch = this.localMatcher.findClearMatch(
-          input.message,
-          activeEntries,
-        );
-        if (localMatch) {
-          this.logLocalMatchSkip(input, language, localMatch);
-          return this.buildLocalMatchResponse(localMatch.entry, language);
-        }
-      }
 
       const matches = this.localMatcher.findTopMatches(
         input.message,
@@ -198,34 +218,22 @@ export class AnswerQuestionUseCase {
         return {
           status: "filtered",
           language,
-          answer:
-            decision.intent === "smalltalk"
-              ? language === "en"
-                ? "Hi! Ask me about my experience or tech stack."
-                : "¡Hola! Pregúntame sobre mi experiencia o stack."
-              : language === "en"
-                ? "I can only help with questions about my portfolio."
-                : "Solo puedo ayudar con preguntas sobre mi portafolio.",
+          answer: language === "en" ? FILTERED_ANSWER_EN : FILTERED_ANSWER_ES,
           usedEntryIds: [],
           sources: [],
           usedLlm: true,
         };
       }
-      if (decision.confidence === "low" || decision.entryIds.length === 0) {
-        await this.logUnanswered(
-          input.message,
-          language,
-          "llm_unanswerable",
-          now,
-        );
+      if (decision.confidence !== "high" || decision.entryIds.length === 0) {
+        const reason =
+          decision.confidence === "medium" && decision.entryIds.length > 0
+            ? "low_confidence"
+            : "llm_unanswerable";
+        await this.logUnanswered(input.message, language, reason, now);
         return this.buildNoAnswerResponse(language);
       }
 
-      const ids =
-        decision.confidence === "medium"
-          ? decision.entryIds.slice(0, 1)
-          : decision.entryIds;
-      const selected = ids.map((id) => activeMap.get(id));
+      const selected = decision.entryIds.map((id) => activeMap.get(id));
       if (selected.some((entry) => !entry)) {
         await this.logUnanswered(
           input.message,
@@ -236,13 +244,6 @@ export class AnswerQuestionUseCase {
         return this.buildNoAnswerResponse(language);
       }
       const entries = selected as KnowledgeEntry[];
-      if (decision.confidence === "medium")
-        await this.logUnanswered(
-          input.message,
-          language,
-          "low_confidence",
-          now,
-        );
 
       return {
         status: "answered",
@@ -253,7 +254,6 @@ export class AnswerQuestionUseCase {
         usedEntryIds: entries.map((entry) => entry.id),
         sources: entries.map((entry) => this.toSource(entry)),
         usedLlm: true,
-        ...(decision.confidence === "medium" ? { lowConfidence: true } : {}),
       };
     } catch (error) {
       // 5b. Si el proveedor falla o tarda demasiado, responder desde el JSON local

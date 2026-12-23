@@ -91,6 +91,9 @@ describe("WorkersAiLlmAdapter", () => {
     }>;
     expect(messages[0]?.role).toBe("system");
     expect(messages[0]?.content).toContain("never answer");
+    expect(messages[0]?.content).toContain(
+      "never choose a merely similar entry",
+    );
     const userPayload = JSON.parse(messages[1]?.content ?? "{}") as {
       question: string;
       language: string;

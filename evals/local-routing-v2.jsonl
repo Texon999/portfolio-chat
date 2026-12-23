@@ -17,16 +17,22 @@
 {"question":"en que estas profundizando?","language":"es","expectedIds":["aprendiendo-ahora"]}
 {"question":"que aprendiendo ultimamente?","language":"es","expectedIds":["aprendiendo-ahora"]}
 {"question":"que proyectos personales tienes?","language":"es","expectedIds":["proyectos"]}
-{"question":"cuentame de typefi","language":"es","expectedIds":["proyectos"]}
+{"question":"cuentame de typefi","language":"es","expectedIds":["proyecto-typefi"]}
 {"question":"tell me about your projects","language":"en","expectedIds":["proyectos"]}
 {"question":"what is your availability?","language":"en","expectedIds":["disponibilidad-inicio"]}
-{"question":"cuanto quieres ganar?","language":"es","expectedIds":[]}
+{"question":"cuanto quieres ganar?","language":"es","expectedIds":["salario"]}
 {"question":"tienes experiencia con docker?","language":"es","expectedIds":[]}
 {"question":"que opinas del futbol?","language":"es","expectedIds":[]}
 {"question":"escribes poemas?","language":"es","expectedIds":[]}
 {"question":"do you know docker?","language":"en","expectedIds":[]}
 {"question":"what is your salary expectation?","language":"en","expectedIds":[]}
 {"question":"cuantos anos tienes?","language":"es","expectedIds":[]}
-{"question":"como estas?","language":"es","expectedIds":[]}
-{"question":"gracias!","language":"es","expectedIds":[]}
+{"question":"como estas?","language":"es","expectedIds":["como-estas"]}
+{"question":"gracias!","language":"es","expectedIds":["gracias"]}
 {"question":"trabajas con blockchain?","language":"es","expectedIds":[]}
+{"question":"que te gusta de programar","language":"es","expectedIds":["motivacion"]}
+{"question":"que te gusta de poder programar","language":"es","expectedIds":["motivacion"]}
+{"question":"que disfrutas de programar","language":"es","expectedIds":["motivacion"]}
+{"question":"que te gusta de cocinar","language":"es","expectedIds":[]}
+{"question":"tienes mascotas?","language":"es","expectedIds":[]}
+{"question":"cual es tu color favorito?","language":"es","expectedIds":[]}
