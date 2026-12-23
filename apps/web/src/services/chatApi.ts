@@ -147,7 +147,7 @@ function buildMockResponse(
       return {
         ...base,
         answer:
-          "Esta consulta fue filtrada porque solicita información privada o se encuentra fuera del alcance profesional.",
+          "De eso no tengo información, pero puedo contarte sobre mis proyectos, tecnologías o disponibilidad.",
         lowConfidence: false,
         note: "Por seguridad, este asistente solo responde información pública del perfil.",
       };

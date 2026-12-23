@@ -158,6 +158,50 @@ test.describe("Portafolio interactivo (@portfolio-chat/web)", () => {
     });
   });
 
+  test("renderiza URLs como enlaces seguros y escapa HTML en respuestas", async ({
+    page,
+  }) => {
+    await page.route("**/api/chat", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          requestId: "10000000-0000-4000-8000-000000000004",
+          status: "answered",
+          language: "es",
+          answer:
+            'Mira https://typefi.vercel.app/. También <script>window.__xss = true</script> y <a href="javascript:alert(1)">mal</a>.',
+          usedEntryIds: ["proyectos"],
+          sources: [],
+          usedLlm: false,
+        }),
+      });
+    });
+
+    await page.goto("/");
+    await page.locator("#portfolio-chat-input").fill("muéstrame tus proyectos");
+    await page.getByRole("button", { name: "Enviar mensaje" }).click();
+
+    const link = page.getByRole("link", { name: "https://typefi.vercel.app/" });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", "https://typefi.vercel.app/");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    await expect(
+      page.getByText("<script>window.__xss = true</script>", { exact: false }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('<a href="javascript:alert(1)">mal</a>', { exact: false }),
+    ).toBeVisible();
+    await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as Record<string, unknown>).__xss,
+      ),
+    ).toBeUndefined();
+  });
+
   test("muestra preguntas sugeridas de respaldo cuando la API no devuelve chips", async ({
     page,
   }) => {

@@ -27,6 +27,7 @@ import {
   ThumbsUpIcon,
 } from "./Icons";
 import { LoadingIndicator } from "./LoadingIndicator";
+import { LinkifiedText } from "./LinkifiedText";
 import { PixelMascot } from "./PixelMascot";
 import { SuggestedChips } from "./SuggestedChips";
 import { ZambranoLabel } from "./ZambranoLabel";
@@ -144,7 +145,7 @@ function MessageBubble({
           className="text-[14px] leading-relaxed whitespace-pre-wrap break-words"
           style={{ color: isDark ? "#EAE4E4" : "#1E1A1A" }}
         >
-          {message.content}
+          <LinkifiedText text={message.content} isDark={isDark} />
         </p>
 
         {(callout || message.note) && status !== "chip_direct" && (
