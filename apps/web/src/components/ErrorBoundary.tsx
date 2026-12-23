@@ -52,7 +52,7 @@ export class ErrorBoundary extends Component<
             <button
               type="button"
               onClick={this.handleReset}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-[#B33A3A] hover:bg-[#C93B3B] transition-colors cursor-pointer"
+              className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-[#B33A3A] hover:bg-[#C93B3B] transition-colors cursor-pointer"
             >
               <RotateCcwIcon size={13} />
               <span>Reintentar</span>

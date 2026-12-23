@@ -52,6 +52,7 @@
 
 /* Animaciones táctiles en botones */
 .btn-tactile {
+  cursor: pointer;
   transition:
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 180ms ease,
@@ -60,8 +61,9 @@
     color 180ms ease;
 }
 .btn-tactile:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.4);
+  transform: translateY(-2px);
+  border-color: rgba(201, 59, 59, 0.45) !important;
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
 }
 .btn-tactile:active:not(:disabled) {
   transform: translateY(0) scale(0.96);

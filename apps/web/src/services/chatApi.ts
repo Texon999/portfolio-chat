@@ -1,5 +1,6 @@
 import {
   DEFAULT_LANGUAGE,
+  DEFAULT_SUGGESTED_CHIPS,
   FALLBACK_DISPLAY_NAME,
   type ChatChipRequestDto,
   type ChatFeedbackRequestDto,
@@ -175,12 +176,7 @@ function buildMockResponse(
 
 const MOCK_PROFILE: PortfolioProfileDto = {
   name: FALLBACK_DISPLAY_NAME,
-  suggestedChips: [
-    { entryId: "about", label: "¿Quién es Juan David?" },
-    { entryId: "stack", label: "¿Cuál es su stack?" },
-    { entryId: "projects", label: "Háblame de sus proyectos" },
-    { entryId: "availability", label: "¿Cuál es su disponibilidad?" },
-  ],
+  suggestedChips: DEFAULT_SUGGESTED_CHIPS,
 };
 
 function getMockAnswer(key: string): string {
@@ -199,19 +195,30 @@ export const chatApi = {
       return MOCK_PROFILE;
     }
 
-    const [profileRes, chipsRes] = await Promise.all([
+    const [profileResult, chipsResult] = await Promise.allSettled([
       requestJson<ProfileResponse>(ENDPOINTS.profile, { method: "GET" }),
       requestJson<{ chips: RawSuggestedChip[] }>(ENDPOINTS.chips, {
         method: "GET",
       }),
     ]);
 
+    if (profileResult.status === "rejected") {
+      throw profileResult.reason;
+    }
+
+    const rawChips =
+      chipsResult.status === "fulfilled" &&
+      Array.isArray(chipsResult.value.chips)
+        ? chipsResult.value.chips
+        : [];
+
     return {
-      name: profileRes.fullName || FALLBACK_DISPLAY_NAME,
-      suggestedChips: Array.isArray(chipsRes.chips)
-        ? chipsRes.chips.map(mapRawChip)
-        : [],
-      profile: profileRes,
+      name: profileResult.value.fullName || FALLBACK_DISPLAY_NAME,
+      suggestedChips:
+        rawChips.length > 0
+          ? rawChips.map(mapRawChip)
+          : DEFAULT_SUGGESTED_CHIPS,
+      profile: profileResult.value,
     };
   },
 

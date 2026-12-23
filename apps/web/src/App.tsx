@@ -291,7 +291,7 @@ function PortfolioWorkspace() {
                           chat.setSimulationMode(opt.id);
                           setSimMenuOpen(false);
                         }}
-                        className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left font-mono text-[11px] transition-colors"
+                        className="btn-tactile w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left font-mono text-[11px] transition-colors"
                         style={{
                           backgroundColor: active
                             ? isDark

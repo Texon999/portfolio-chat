@@ -157,4 +157,54 @@ test.describe("Portafolio interactivo (@portfolio-chat/web)", () => {
       language: "es",
     });
   });
+
+  test("muestra preguntas sugeridas de respaldo cuando la API no devuelve chips", async ({
+    page,
+  }) => {
+    await page.route("**/api/chips", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ chips: [] }),
+      });
+    });
+
+    await page.route("**/api/chat/chip", async (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        entryId: "cuentame-de-ti",
+        language: "es",
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          requestId: "10000000-0000-4000-8000-000000000003",
+          status: "chip_direct",
+          language: "es",
+          answer: "Respuesta de prueba.",
+          usedEntryIds: ["cuentame-de-ti"],
+          sources: [],
+          usedLlm: false,
+        }),
+      });
+    });
+
+    await page.goto("/");
+
+    await expect(
+      page.getByRole("button", { name: "¿Quién es Juan David?" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "¿Cuál es su stack?" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Háblame de sus proyectos" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "¿Cuál es su disponibilidad?" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "¿Quién es Juan David?" }).click();
+    await expect(page.getByText("Respuesta de prueba.")).toBeVisible();
+  });
 });

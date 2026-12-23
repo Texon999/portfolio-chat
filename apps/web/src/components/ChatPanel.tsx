@@ -456,7 +456,7 @@ export function ChatPanel({
                     style={{ color: isDark ? "#9E9698" : "#655D5F" }}
                   >
                     Experiencia, stack técnico, proyectos o disponibilidad de
-                    Juan David.
+                    Juan David para etapa práctica.
                   </p>
                 </div>
 

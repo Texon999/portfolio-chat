@@ -20,6 +20,15 @@ export interface PortfolioProfileDto {
   profile?: ProfileResponse;
 }
 
+// Preguntas de respaldo cuando la API todavía no devuelve chips publicados.
+// Los entryId coinciden con las fichas publicadas del portafolio.
+export const DEFAULT_SUGGESTED_CHIPS: SuggestedChipDto[] = [
+  { entryId: "cuentame-de-ti", label: "¿Quién es Juan David?" },
+  { entryId: "tecnologias", label: "¿Cuál es su stack?" },
+  { entryId: "proyectos", label: "Háblame de sus proyectos" },
+  { entryId: "disponibilidad-inicio", label: "¿Cuál es su disponibilidad?" },
+];
+
 export interface ChatRequestDto {
   message: string;
   language: LanguageCode;
