@@ -27,7 +27,7 @@ Create `staging`, `production` and `routing-eval` GitHub Environments.
   - Required reviewers.
   - Secrets: `CLOUDFLARE_API_TOKEN` (minimum Workers, D1 and Pages permissions) and `CLOUDFLARE_ACCOUNT_ID`.
   - Variables: `API_BASE_URL`, `WEB_BASE_URL`, `CLOUDFLARE_PAGES_PROJECT` (`portfolio-chat-web`) and `PRODUCTION_D1_DATABASE_ID`.
-- `routing-eval`: secret `GEMINI_API_KEY`; variable `GEMINI_MODEL`. The weekly job calls Gemini with the development seed and consumes real quota.
+- `routing-eval`: secret `GEMINI_API_KEY`; variable `GEMINI_MODEL`. The weekly job calls Gemini with the development seed and consumes real quota. If either value is missing, the workflow skips the evaluation with a warning instead of failing the environment deployment.
 
 ## Cloudflare resources
 

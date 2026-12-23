@@ -19,7 +19,25 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run eval --workspace @portfolio-chat/api
+      - name: Check Gemini configuration
+        id: gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ] || [ -z "$GEMINI_MODEL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Skipping routing evaluation: GEMINI_API_KEY or GEMINI_MODEL is not configured in the routing-eval environment."
+            {
+              echo "### Routing evaluation skipped"
+              echo ""
+              echo "Configure the \`GEMINI_API_KEY\` secret and \`GEMINI_MODEL\` variable in the \`routing-eval\` environment to run the weekly Gemini evaluation."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gemini.outputs.configured == 'true'
+        run: npm run eval --workspace @portfolio-chat/api
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
