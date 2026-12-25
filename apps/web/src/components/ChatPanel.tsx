@@ -450,7 +450,7 @@ export function ChatPanel({
                     className="text-xl sm:text-2xl font-bold tracking-tight"
                     style={{ color: isDark ? "#F4F1F1" : "#171516" }}
                   >
-                    Pregunta sobre su perfil
+                    Pregunta por mi perfil
                   </h2>
                   <p
                     className="text-[13px] sm:text-sm leading-relaxed"
