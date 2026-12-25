@@ -52,15 +52,15 @@ export function LoadingIndicator({ isDark }: LoadingIndicatorProps) {
         </div>
 
         <span
-          className="text-xs truncate"
-          style={{ color: isDark ? "#A69E9F" : "#655D5F" }}
+          className="text-sm truncate"
+          style={{ color: isDark ? "#B7AEB0" : "#655D5F" }}
         >
           {statusText}
         </span>
 
         <span
-          className="font-mono text-[10px] tabular-nums shrink-0"
-          style={{ color: isDark ? "#787173" : "#857C7E" }}
+          className="font-mono text-[11px] tabular-nums shrink-0"
+          style={{ color: isDark ? "#8A8284" : "#857C7E" }}
         >
           {seconds}s
         </span>

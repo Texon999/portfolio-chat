@@ -29,29 +29,29 @@ export function PortfolioHeader({
           : "rgba(250, 248, 248, 0.78)",
       }}
     >
-      <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-3">
         <h1
-          className="text-sm sm:text-lg font-bold tracking-tight truncate min-w-0"
+          className="text-base sm:text-xl font-bold tracking-tight truncate min-w-0"
           style={{ color: isDark ? "#F4F1F1" : "#171516" }}
         >
           {name}
         </h1>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {hasMessages && (
             <button
               type="button"
               onClick={onNewChat}
               aria-label="Iniciar nueva charla"
               title="Nueva charla"
-              className="btn-tactile inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-[11px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
+              className="btn-tactile inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs sm:text-[13px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
               style={{
                 borderColor: isDark ? "#27262C" : "#E2DADA",
                 backgroundColor: isDark ? "#141418" : "#FFFFFF",
-                color: isDark ? "#C8C0C0" : "#4E4646",
+                color: isDark ? "#D8D0D0" : "#4E4646",
               }}
             >
-              <RotateCcwIcon size={12} className="btn-icon-spin" />
+              <RotateCcwIcon size={14} className="btn-icon-spin" />
               <span className="hidden sm:inline">Nueva charla</span>
             </button>
           )}
@@ -60,14 +60,14 @@ export function PortfolioHeader({
             type="button"
             onClick={onOpenHowItWorks}
             aria-label="Cómo funciona este chat"
-            className="btn-tactile inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-[11px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
+            className="btn-tactile inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs sm:text-[13px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
             style={{
               borderColor: isDark ? "#27262C" : "#E2DADA",
               backgroundColor: isDark ? "#141418" : "#FFFFFF",
-              color: isDark ? "#C8C0C0" : "#4E4646",
+              color: isDark ? "#D8D0D0" : "#4E4646",
             }}
           >
-            <HelpCircleIcon size={12} />
+            <HelpCircleIcon size={14} />
             <span className="hidden sm:inline">Cómo funciona</span>
           </button>
 
@@ -78,14 +78,14 @@ export function PortfolioHeader({
               isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"
             }
             title={isDark ? "Modo claro" : "Modo oscuro"}
-            className="btn-tactile inline-flex items-center justify-center w-8 h-8 rounded-lg border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
+            className="btn-tactile inline-flex items-center justify-center w-9 h-9 rounded-lg border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
             style={{
               borderColor: isDark ? "#27262C" : "#E2DADA",
               backgroundColor: isDark ? "#141418" : "#FFFFFF",
-              color: isDark ? "#C8C0C0" : "#4E4646",
+              color: isDark ? "#D8D0D0" : "#4E4646",
             }}
           >
-            {isDark ? <SunIcon size={13} /> : <MoonIcon size={13} />}
+            {isDark ? <SunIcon size={15} /> : <MoonIcon size={15} />}
           </button>
         </div>
       </div>

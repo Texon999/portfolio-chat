@@ -164,6 +164,15 @@ export const CheckIcon = (props: IconProps) => (
   </IconBase>
 );
 
+export const ExpandIcon = (props: IconProps) => (
+  <IconBase {...props}>
+    <path d="M15 3h6v6" />
+    <path d="M9 21H3v-6" />
+    <path d="m21 3-7 7" />
+    <path d="m3 21 7-7" />
+  </IconBase>
+);
+
 export const SparklesIcon = (props: IconProps) => (
   <IconBase {...props}>
     <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />

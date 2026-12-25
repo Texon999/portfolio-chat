@@ -228,7 +228,7 @@ export function PixelMascot({
             <div
               role="status"
               aria-live="polite"
-              className={`absolute bottom-[calc(100%+7px)] ${bubbleAlignClass} max-w-[calc(100vw-3rem)] truncate whitespace-nowrap px-2.5 py-1.5 rounded-md border font-pixel text-[9px] leading-none shadow-lg animate-mascot-pop pointer-events-none`}
+              className={`absolute bottom-[calc(100%+7px)] ${bubbleAlignClass} max-w-[calc(100vw-3rem)] truncate whitespace-nowrap px-3 py-2 rounded-md border font-pixel text-[10px] leading-none shadow-lg animate-mascot-pop pointer-events-none`}
               style={{
                 backgroundColor: isDark ? "#17171B" : "#FFFFFF",
                 borderColor: isDark ? "#322929" : "#DFD6D6",

@@ -7,7 +7,6 @@ import {
 } from "react";
 import {
   MAX_CHARS,
-  STATUS_META,
   type ChatMessage,
   type MascotMood,
   type RetryPayload,
@@ -22,12 +21,11 @@ import {
   RotateCcwIcon,
   SendIcon,
   ShieldAlertIcon,
-  SparklesIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
 } from "./Icons";
 import { LoadingIndicator } from "./LoadingIndicator";
-import { LinkifiedText } from "./LinkifiedText";
+import { MessageContent } from "./MessageContent";
 import { PixelMascot } from "./PixelMascot";
 import { SuggestedChips } from "./SuggestedChips";
 import { ZambranoLabel } from "./ZambranoLabel";
@@ -51,7 +49,7 @@ function MessageBubble({
     return (
       <div className="flex justify-end animate-msg-in">
         <div
-          className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-[14px] leading-relaxed border whitespace-pre-wrap break-words"
+          className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-3 text-[15px] sm:text-base leading-relaxed border whitespace-pre-wrap break-words"
           style={{
             backgroundColor: isDark ? "#1A191D" : "#F3EEEE",
             borderColor: isDark ? "#2E2B31" : "#DFD7D7",
@@ -65,7 +63,6 @@ function MessageBubble({
   }
 
   const status = message.status || "answered";
-  const meta = STATUS_META[status];
   const canRetry = status === "expired" || status === "network_error";
   const showFeedback =
     Boolean(message.requestId) &&
@@ -111,7 +108,7 @@ function MessageBubble({
 
   return (
     <div
-      className="relative flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3 animate-msg-in rounded-xl px-2 py-2 -mx-2"
+      className="relative flex flex-col gap-1 animate-msg-in rounded-xl px-2 py-2 -mx-2"
       style={{
         backgroundImage: isLatest
           ? isDark
@@ -123,34 +120,15 @@ function MessageBubble({
       <ZambranoLabel isDark={isDark} mode={isLatest ? "fresh" : "idle"} />
 
       <div className="flex-1 min-w-0 space-y-2.5">
-        {status === "chip_direct" && (
-          <div
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono text-[10px]"
-            style={{
-              borderColor: isDark
-                ? "rgba(201, 59, 59, 0.28)"
-                : "rgba(158, 38, 38, 0.24)",
-              backgroundColor: isDark
-                ? "rgba(201, 59, 59, 0.09)"
-                : "rgba(158, 38, 38, 0.06)",
-              color: isDark ? "#D96464" : "#9E2626",
-            }}
-          >
-            <SparklesIcon size={10} />
-            <span>{meta.label}</span>
-          </div>
-        )}
-
-        <p
-          className="text-[14px] leading-relaxed whitespace-pre-wrap break-words"
-          style={{ color: isDark ? "#EAE4E4" : "#1E1A1A" }}
-        >
-          <LinkifiedText text={message.content} isDark={isDark} />
-        </p>
+        <MessageContent
+          content={message.content}
+          entryIds={message.usedEntryIds}
+          isDark={isDark}
+        />
 
         {(callout || message.note) && status !== "chip_direct" && (
           <div
-            className="flex items-start gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+            className="flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-[13px] sm:text-sm leading-relaxed"
             role={status === "network_error" ? "alert" : undefined}
             style={
               callout
@@ -166,19 +144,13 @@ function MessageBubble({
                   }
             }
           >
-            {callout && <callout.Icon size={14} className="mt-0.5 shrink-0" />}
+            {callout && <callout.Icon size={16} className="mt-0.5 shrink-0" />}
             <div className="space-y-1 min-w-0">
-              {callout && (
-                <span className="font-mono text-[10px] uppercase tracking-wider font-semibold block">
-                  {meta.label}
-                  {message.lowConfidence ? " · Baja confianza" : ""}
-                </span>
-              )}
               {message.note && <p>{message.note}</p>}
 
               {status === "no_answer" && message.unansweredStatus && (
                 <p
-                  className="flex items-center gap-1.5 pt-0.5 font-mono text-[10px]"
+                  className="flex items-center gap-1.5 pt-0.5 font-mono text-[11px]"
                   style={{
                     color:
                       message.unansweredStatus === "saved"
@@ -220,7 +192,7 @@ function MessageBubble({
               onClick={() =>
                 message.retryPayload && onRetry(message.retryPayload)
               }
-              className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
+              className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-[13px] sm:text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
               style={{
                 borderColor: isDark
                   ? "rgba(201, 59, 59, 0.35)"
@@ -239,7 +211,7 @@ function MessageBubble({
           <div className="flex items-center justify-end gap-1.5 pt-0.5">
             {message.feedback ? (
               <span
-                className="inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 rounded-full animate-msg-in"
+                className="inline-flex items-center gap-1 font-mono text-[11px] px-2.5 py-1 rounded-full animate-msg-in"
                 style={{
                   backgroundColor:
                     message.feedback === "up"
@@ -269,7 +241,7 @@ function MessageBubble({
             ) : (
               <>
                 <span
-                  className="text-[11px] mr-0.5"
+                  className="text-[13px] mr-1"
                   style={{ color: isDark ? "#787173" : "#776F71" }}
                 >
                   ¿Útil?
@@ -282,7 +254,7 @@ function MessageBubble({
                     onFeedback(message.id, message.requestId, true)
                   }
                   aria-label="Marcar respuesta como útil"
-                  className="btn-tactile inline-flex items-center justify-center w-7 h-7 rounded-md border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B] disabled:opacity-50"
+                  className="btn-tactile inline-flex items-center justify-center w-8 h-8 rounded-md border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B] disabled:opacity-50"
                   style={{
                     borderColor: isDark ? "#27272E" : "#E2DADA",
                     backgroundColor: isDark ? "#151519" : "#FFFFFF",
@@ -299,7 +271,7 @@ function MessageBubble({
                     onFeedback(message.id, message.requestId, false)
                   }
                   aria-label="Marcar respuesta como no útil"
-                  className="btn-tactile inline-flex items-center justify-center w-7 h-7 rounded-md border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B] disabled:opacity-50"
+                  className="btn-tactile inline-flex items-center justify-center w-8 h-8 rounded-md border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B] disabled:opacity-50"
                   style={{
                     borderColor: isDark ? "#27272E" : "#E2DADA",
                     backgroundColor: isDark ? "#151519" : "#FFFFFF",
@@ -444,17 +416,17 @@ export function ChatPanel({
             }`}
           >
             {!hasMessages ? (
-              <div className="w-full text-center space-y-6 my-auto">
-                <div className="space-y-2 max-w-md mx-auto">
+              <div className="w-full text-center space-y-7 my-auto">
+                <div className="space-y-3 max-w-xl mx-auto">
                   <h2
-                    className="text-xl sm:text-2xl font-bold tracking-tight"
-                    style={{ color: isDark ? "#F4F1F1" : "#171516" }}
+                    className="text-2xl sm:text-3xl font-bold tracking-tight"
+                    style={{ color: isDark ? "#F7F4F4" : "#171516" }}
                   >
                     Pregunta por mi perfil
                   </h2>
                   <p
-                    className="text-[13px] sm:text-sm leading-relaxed"
-                    style={{ color: isDark ? "#9E9698" : "#655D5F" }}
+                    className="text-[15px] sm:text-base leading-relaxed max-w-lg mx-auto"
+                    style={{ color: isDark ? "#B7B0B2" : "#564E50" }}
                   >
                     Experiencia, stack técnico, proyectos o disponibilidad de
                     Juan David para etapa práctica.
@@ -464,7 +436,7 @@ export function ChatPanel({
                 {profileError && (
                   <p
                     role="status"
-                    className="text-xs font-mono max-w-md mx-auto"
+                    className="text-sm font-mono max-w-md mx-auto"
                     style={{ color: isDark ? "#E5BC74" : "#8A5B10" }}
                   >
                     {profileError}
@@ -502,14 +474,14 @@ export function ChatPanel({
               type="button"
               onClick={() => scrollToBottom()}
               aria-label="Ir al último mensaje"
-              className="btn-tactile animate-scroll-float absolute bottom-3 left-1/2 z-20 inline-flex items-center justify-center w-8 h-8 rounded-full border shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
+              className="btn-tactile animate-scroll-float absolute bottom-3 left-1/2 z-20 inline-flex items-center justify-center w-9 h-9 rounded-full border shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93B3B]"
               style={{
                 backgroundColor: isDark ? "#1A191E" : "#FFFFFF",
                 borderColor: isDark ? "#343038" : "#DDD4D4",
                 color: isDark ? "#E8E0E0" : "#2A2323",
               }}
             >
-              <ArrowDownIcon size={14} />
+              <ArrowDownIcon size={16} />
             </button>
           )}
         </div>
@@ -551,14 +523,14 @@ export function ChatPanel({
               value={input}
               onChange={(e) => onInputChange(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Escribe una pregunta sobre su experiencia o proyectos..."
-              className="flex-1 min-w-0 resize-none bg-transparent text-[14px] leading-relaxed focus:outline-none scrollbar-hide placeholder:opacity-55"
+              placeholder="Pregunta por mi perfil, mi experiencia o mis proyectos..."
+              className="flex-1 min-w-0 resize-none bg-transparent text-[15px] sm:text-base leading-relaxed focus:outline-none scrollbar-hide placeholder:opacity-55"
               style={{ color: isDark ? "#F4F1F1" : "#171516" }}
             />
 
             <div className="flex items-center gap-2 shrink-0 pb-0.5">
               <span
-                className="font-mono text-[10px] tabular-nums select-none"
+                className="font-mono text-[11px] tabular-nums select-none"
                 aria-live="polite"
                 style={{
                   color:
@@ -583,12 +555,12 @@ export function ChatPanel({
                 disabled={!canSend}
                 onClick={onSendMessage}
                 aria-label="Enviar mensaje"
-                className="btn-tactile btn-send-sweep inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#C93B3B]"
+                className="btn-tactile btn-send-sweep inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-[13px] sm:text-sm font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#C93B3B]"
                 style={{
                   backgroundColor: isDark ? "#B33A3A" : "#9E2626",
                 }}
               >
-                <SendIcon size={13} />
+                <SendIcon size={15} />
                 <span className="hidden sm:inline">Enviar</span>
               </button>
             </div>

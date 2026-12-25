@@ -58,7 +58,7 @@ export function ZambranoLabel({ isDark, mode = "idle" }: ZambranoLabelProps) {
       />
 
       <span
-        className={`relative font-mono text-[12px] font-semibold tracking-tight ${
+        className={`relative font-mono text-[13px] font-semibold tracking-tight ${
           isLoading ? "zambrano-shimmer" : isFresh ? "zambrano-flare" : ""
         }`}
         style={labelStyle}

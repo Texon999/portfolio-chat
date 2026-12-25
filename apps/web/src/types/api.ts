@@ -24,9 +24,9 @@ export interface PortfolioProfileDto {
 // Los entryId coinciden con las fichas publicadas del portafolio.
 export const DEFAULT_SUGGESTED_CHIPS: SuggestedChipDto[] = [
   { entryId: "cuentame-de-ti", label: "¿Quién es Juan David?" },
-  { entryId: "tecnologias", label: "¿Cuál es su stack?" },
-  { entryId: "proyectos", label: "Háblame de sus proyectos" },
-  { entryId: "disponibilidad-inicio", label: "¿Cuál es su disponibilidad?" },
+  { entryId: "tecnologias", label: "¿Cuál es tu stack?" },
+  { entryId: "proyectos", label: "Háblame de tus proyectos" },
+  { entryId: "disponibilidad-inicio", label: "¿Cuál es tu disponibilidad?" },
 ];
 
 export interface ChatRequestDto {
@@ -71,6 +71,7 @@ export interface ChatMessage {
   content: string;
   requestId?: string | null;
   status?: UiMessageStatus;
+  usedEntryIds?: string[];
   note?: string | null;
   lowConfidence?: boolean;
   unansweredStatus?: UnansweredSaveStatus;
@@ -78,21 +79,6 @@ export interface ChatMessage {
   feedbackPending?: boolean;
   retryPayload?: RetryPayload;
 }
-
-export interface StatusMeta {
-  label: string;
-  tone: "neutral" | "accent" | "amber" | "crimson";
-}
-
-export const STATUS_META: Record<UiMessageStatus, StatusMeta> = {
-  answered: { label: "Respondido", tone: "neutral" },
-  chip_direct: { label: "Respuesta directa", tone: "accent" },
-  degraded: { label: "Modo respaldo", tone: "amber" },
-  no_answer: { label: "Sin coincidencia", tone: "neutral" },
-  filtered: { label: "Filtrado", tone: "crimson" },
-  expired: { label: "Expirado", tone: "amber" },
-  network_error: { label: "Error de conexión", tone: "crimson" },
-};
 
 export const SIMULATION_OPTIONS: Array<{ id: SimulationMode; label: string }> =
   [

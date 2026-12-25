@@ -117,13 +117,14 @@ function buildMockResponse(
   answer: string,
   status: ChatStatus,
   requestId: string,
+  usedEntryIds: string[] = [],
 ): ChatResponseDto {
   const base = {
     requestId,
     status,
     language: DEFAULT_LANGUAGE,
     answer,
-    usedEntryIds: [] as string[],
+    usedEntryIds,
     sources: [],
     usedLlm: false,
   };
@@ -273,6 +274,7 @@ export const chatApi = {
         getMockAnswer(entryId),
         status,
         makeMockId("chip"),
+        [entryId],
       );
     }
 
